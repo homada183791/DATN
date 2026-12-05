@@ -5,7 +5,7 @@ import { QueueService } from '../queue/queue.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EventsGateway } from '../../events/events.gateway';
 import { BadRequestException } from '@nestjs/common';
-import { Language } from '@prisma/client';
+import { Language, Role } from '@prisma/client';
 
 describe('SubmissionsService - Language Restriction Tests', () => {
   let service: SubmissionsService;
@@ -22,6 +22,7 @@ describe('SubmissionsService - Language Restriction Tests', () => {
       },
       submission: {
         create: jest.fn().mockResolvedValue({ id: 'sub-1', status: 'PENDING' }),
+        findMany: jest.fn(),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     };
@@ -47,6 +48,56 @@ describe('SubmissionsService - Language Restriction Tests', () => {
     }).compile();
 
     service = module.get<SubmissionsService>(SubmissionsService);
+  });
+
+  it('returns submitter full name and student code in the submissions list', async () => {
+    prisma.submission.findMany.mockResolvedValue([
+      {
+        id: 'sub-1',
+        problem_id: 'problem-1',
+        problem: { id: 'problem-1', title: 'Two Sum' },
+        user_id: 'student-1',
+        user: {
+          id: 'student-1',
+          email: 'student@example.com',
+          username: 'student',
+          full_name: 'Nguyen Van A',
+          student_code: '23123456',
+        },
+        language: 'PYTHON',
+        status: 'ACCEPTED',
+        score: 100,
+        instructor_score: null,
+        instructor_feedback: null,
+        graded_by: null,
+        graded_at: null,
+        execution_time: 10,
+        memory_used: 32,
+        source_code: 'print(1)',
+        created_at: new Date('2026-01-01T00:00:00Z'),
+      },
+    ]);
+
+    const result = await service.findAll('instructor-1', Role.INSTRUCTOR);
+
+    expect(result[0]).toEqual(
+      expect.objectContaining({
+        full_name: 'Nguyen Van A',
+        student_code: '23123456',
+      }),
+    );
+    expect(prisma.submission.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          user: {
+            select: expect.objectContaining({
+              full_name: true,
+              student_code: true,
+            }),
+          },
+        }),
+      }),
+    );
   });
 
   it('should reject submission if language is not in problem allowed_languages', async () => {

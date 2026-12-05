@@ -16,6 +16,8 @@ export interface SubmissionDto {
   problem_title: string;
   user_id: string;
   username: string;
+  full_name?: string | null;
+  student_code?: string | null;
   language: string;
   language_version?: string | null;
   status: SubmissionStatus;

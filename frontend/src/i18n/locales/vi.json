@@ -644,6 +644,7 @@
     "explainRTE": "Chương trình phát sinh lỗi trong quá trình thực thi. Ví dụ: truy cập mảng ngoài biên, chia cho 0.",
     "colProblem": "Bài tập",
     "colSubmitter": "Người nộp",
+    "studentCodeMissing": "Chưa cập nhật",
     "emptyState": "Không tìm thấy bài nộp nào",
     "loading": "Đang tải lịch sử bài nộp...",
     "loadError": "Không thể tải lịch sử bài nộp",

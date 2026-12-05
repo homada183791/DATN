@@ -312,7 +312,7 @@ export default function SettingsPage() {
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-(--ws-text) mb-1.5">
-                      {t('settings.fullNameLabel')} <span className="text-(--ws-danger)">*</span>
+                      {t('settings.fullNameLabel')}
                     </label>
                     <input
                       type="text"
@@ -324,7 +324,7 @@ export default function SettingsPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-(--ws-text) mb-1.5">
-                      {t('settings.emailImmutable')}
+                      {t('settings.emailImmutable')} <span className="text-(--ws-danger)">*</span>
                     </label>
                     <input
                       type="email"
@@ -338,7 +338,7 @@ export default function SettingsPage() {
                 {user?.role !== 'instructor' && (
                   <div>
                     <label className="block text-sm font-medium text-(--ws-text) mb-1.5">
-                      {t('settings.studentIdImmutable')}
+                      {t('settings.studentIdImmutable')} <span className="text-(--ws-danger)">*</span>
                     </label>
                     <input
                       type="text"

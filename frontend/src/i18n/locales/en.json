@@ -644,6 +644,7 @@
     "explainRTE": "The program threw a runtime error, e.g. array out-of-bounds access or division by zero.",
     "colProblem": "Problem",
     "colSubmitter": "Submitter",
+    "studentCodeMissing": "Not provided",
     "emptyState": "No submissions found",
     "loading": "Loading submission history...",
     "loadError": "Unable to load submission history",

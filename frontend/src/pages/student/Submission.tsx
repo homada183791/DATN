@@ -23,6 +23,8 @@ interface SubmissionRow {
   problemTitle: string;
   userId: string;
   username: string;
+  fullName: string | null;
+  studentCode: string | null;
   language: string;
   verdict: string;
   score?: number;
@@ -74,6 +76,8 @@ export default function Submission() {
     problemTitle: submission.problem_title,
     userId: submission.user_id,
     username: submission.username,
+    fullName: submission.full_name ?? null,
+    studentCode: submission.student_code ?? null,
     language: submission.language,
     verdict: verdictByStatus[submission.status] ?? submission.status,
     score: submission.score,
@@ -90,9 +94,12 @@ export default function Submission() {
   const attempts = attemptNumbers(allSubmissions, (s) => `${s.userId}:${s.problemId}`, (s) => s.timestamp);
 
   const filteredSubmissions = allSubmissions.filter((s) => {
+    const search = searchQuery.toLowerCase();
     const matchesSearch =
-      s.problemTitle.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.username.toLowerCase().includes(searchQuery.toLowerCase());
+      s.problemTitle.toLowerCase().includes(search) ||
+      s.username.toLowerCase().includes(search) ||
+      (s.fullName ?? '').toLowerCase().includes(search) ||
+      (s.studentCode ?? '').toLowerCase().includes(search);
     const matchesVerdict = verdictFilter === 'all' || s.verdict === verdictFilter;
     const matchesLanguage = languageFilter === 'all' || s.language === languageFilter;
     return matchesSearch && matchesVerdict && matchesLanguage;
@@ -256,7 +263,14 @@ export default function Submission() {
                   </td>
                   <td className="py-3 px-4 text-sm text-(--ws-text) font-semibold">{sub.problemTitle}</td>
                   {isInstructor && (
-                    <td className="py-3 px-4 text-sm text-(--ws-text)">@{sub.username}</td>
+                    <td className="py-3 px-4">
+                      <div className="text-sm font-medium text-(--ws-text)">
+                        {sub.fullName || sub.username}
+                      </div>
+                      <div className="text-xs text-(--ws-muted)">
+                        {sub.studentCode || t('submission.studentCodeMissing')}
+                      </div>
+                    </td>
                   )}
                   <td className="py-3 px-4">
                     <span

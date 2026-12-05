@@ -44,7 +44,13 @@ export class SubmissionsService {
       problem_id: string;
       problem: { id: string; title: string };
       user_id: string;
-      user: { id: string; email: string; username?: string | null };
+      user: {
+        id: string;
+        email: string;
+        username?: string | null;
+        full_name?: string | null;
+        student_code?: string | null;
+      };
       language: string;
       language_version?: string | null;
       status: SubmissionStatus;
@@ -72,7 +78,15 @@ export class SubmissionsService {
       orderBy: { created_at: 'desc' },
       include: {
         problem: { select: { id: true, title: true } },
-        user: { select: { id: true, email: true, username: true } },
+        user: {
+          select: {
+            id: true,
+            email: true,
+            username: true,
+            full_name: true,
+            student_code: true,
+          },
+        },
       },
     })) as unknown as SubmissionListRow[];
 
@@ -82,6 +96,8 @@ export class SubmissionsService {
       problem_title: submission.problem.title,
       user_id: submission.user_id,
       username: submission.user.username ?? submission.user.email.split('@')[0],
+      full_name: submission.user.full_name,
+      student_code: submission.user.student_code,
       language: submission.language,
       language_version: submission.language_version,
       status: submission.status,
