@@ -1039,6 +1039,7 @@
     "loading": "Đang tải danh sách bài tập...",
     "loadError": "Không thể tải danh sách bài tập",
     "shownCount": "Hiển thị {{visible}} / {{total}} bài tập",
+    "pageStatus": "Trang {{page}} / {{totalPages}}",
     "createBtn": "Tạo bài tập mới",
     "difficultyFilter": "Độ khó:",
     "sortLabel": "Sắp xếp:",

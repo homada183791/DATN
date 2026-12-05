@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BookOpen, ChevronRight, Search, Plus, Edit, Trash2, ArrowUpDown, Tags, FlaskConical } from 'lucide-react';
@@ -20,6 +20,7 @@ const difficultyStyles: Record<ProblemDto['difficulty'], string> = {
 };
 
 const difficultyOrder: Record<ProblemDto['difficulty'], number> = { EASY: 1, MEDIUM: 2, HARD: 3 };
+const PAGE_SIZE = 25;
 
 type SortKey = 'default' | 'title_asc' | 'title_desc' | 'diff_asc' | 'diff_desc';
 
@@ -55,6 +56,7 @@ export default function ProblemList() {
   const { data, isLoading, error } = useProblemsQuery();
 
   const [query, setQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   // Lọc theo kỹ năng (đồng bộ với URL ?skill=CODE để link từ trang làm bài mở thẳng)
   const [searchParams, setSearchParams] = useSearchParams();
   const skillFilter = searchParams.get('skill') ?? '';
@@ -125,18 +127,16 @@ export default function ProblemList() {
     const search = query.trim().toLowerCase();
     let list = (data ?? []).filter((problem) => {
       const locTitle = getLocalizedProblemTitle(problem.title, currentLang).toLowerCase();
-      const locDesc = getLocalizedProblemDescription(problem.description, currentLang).toLowerCase();
       const rawTitle = (problem.title ?? '').toLowerCase();
-      const rawDesc = (problem.description ?? '').toLowerCase();
       const rawId = (problem.id ?? '').toLowerCase();
 
       const matchesSearch =
         !search ||
         locTitle.includes(search) ||
         rawTitle.includes(search) ||
-        locDesc.includes(search) ||
-        rawDesc.includes(search) ||
-        rawId.includes(search);
+        rawId.includes(search) ||
+        getLocalizedProblemDescription(problem.description, currentLang).toLowerCase().includes(search) ||
+        (problem.description ?? '').toLowerCase().includes(search);
 
       const matchesDifficulty = difficulty === 'all' || problem.difficulty === difficulty;
       const matchesSkill = !skillFilter || (skillMap[problem.id] ?? []).includes(skillFilter);
@@ -159,7 +159,18 @@ export default function ProblemList() {
     }
 
     return list;
-  }, [data, difficulty, query, sortKey, currentLang]);
+  }, [data, difficulty, query, skillFilter, skillMap, sortKey, currentLang]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [query, difficulty, skillFilter, sortKey]);
+
+  const pageCount = Math.max(1, Math.ceil(filteredProblems.length / PAGE_SIZE));
+  const activePage = Math.min(currentPage, pageCount);
+  const visibleProblems = filteredProblems.slice(
+    (activePage - 1) * PAGE_SIZE,
+    activePage * PAGE_SIZE,
+  );
 
   const handleOpenCreateModal = () => {
     setEditingProblem(null);
@@ -328,7 +339,7 @@ export default function ProblemList() {
 
       {/* Problem list */}
       <div className="space-y-2.5">
-        {filteredProblems.map((problem) => {
+        {visibleProblems.map((problem) => {
           const locTitle = getLocalizedProblemTitle(problem.title, currentLang);
           const locDesc = getLocalizedProblemDescription(problem.description, currentLang);
           return (
@@ -421,6 +432,30 @@ export default function ProblemList() {
           </div>
         )}
       </div>
+
+      {filteredProblems.length > PAGE_SIZE && (
+        <div className="flex items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+            disabled={activePage === 1}
+            className="rounded-lg border border-(--ws-border) bg-(--ws-panel) px-3 py-1.5 text-sm text-(--ws-text) disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {t('problemList.prevPage')}
+          </button>
+          <span className="text-sm text-(--ws-muted)" aria-live="polite">
+            {t('problemList.pageStatus', { page: activePage, totalPages: pageCount })}
+          </span>
+          <button
+            type="button"
+            onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))}
+            disabled={activePage === pageCount}
+            className="rounded-lg border border-(--ws-border) bg-(--ws-panel) px-3 py-1.5 text-sm text-(--ws-text) disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {t('problemList.nextPage')}
+          </button>
+        </div>
+      )}
 
       {taggingProblem && (
         <SkillTagModal

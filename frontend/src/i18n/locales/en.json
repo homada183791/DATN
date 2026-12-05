@@ -1039,6 +1039,7 @@
     "loading": "Loading problems...",
     "loadError": "Unable to load problems",
     "shownCount": "Showing {{visible}} / {{total}} problems",
+    "pageStatus": "Page {{page}} / {{totalPages}}",
     "createBtn": "Create Problem",
     "difficultyFilter": "Difficulty:",
     "sortLabel": "Sort:",

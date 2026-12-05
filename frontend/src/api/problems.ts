@@ -67,10 +67,11 @@ export function deleteProblem(id: string) {
 }
 
 export function useProblemsQuery() {
-  return useQuery({ 
-    queryKey: ['problems'], 
+  return useQuery({
+    queryKey: ['problems'],
     queryFn: fetchProblems,
-    enabled: !!window.localStorage.getItem('accessToken')
+    enabled: !!window.localStorage.getItem('accessToken'),
+    staleTime: 5 * 60_000,
   });
 }
 
