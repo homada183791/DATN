@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Loader2, Send, Target, Trophy } from 'lucide-react';
+import { ArrowRight, Calendar, CheckCircle2, Clock, Loader2, Send, Target, Trophy } from 'lucide-react';
 import { ApiError } from '../../api/http';
 import { useContestsQuery, useLeaderboardQuery, type LeaderboardEntryDto } from '../../api/contests';
 import { useSubmissionsQuery } from '../../api/submissions';
@@ -244,9 +244,14 @@ export default function StudentDashboard() {
       </section>
 
       <div className="flex flex-wrap gap-5 items-start">
-        <section aria-labelledby="dash-contests" className={`${card} flex-[1_1_300px] min-w-0`}>
-          <div className="flex items-center justify-between px-5 py-[18px] border-b border-(--ws-border-soft)">
-            <h2 id="dash-contests" className="text-base font-bold">{t('studentDashboard.contests')}</h2>
+        <section aria-labelledby="dash-contests" className={`${card} flex-[1_1_300px] min-w-0 overflow-hidden`}>
+          <div className="flex min-h-[76px] items-center justify-between px-5 py-4 border-b border-(--ws-border-soft)">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-(--ws-warn-soft)">
+                <Trophy size={18} className="text-(--ws-warn)" aria-hidden="true" />
+              </span>
+              <h2 id="dash-contests" className="text-base font-bold">{t('studentDashboard.contests')}</h2>
+            </div>
             <Link to="/student/contest" className="text-[13px] font-semibold text-(--ws-accent) hover:underline">
               {t('instructorDashboard.viewAll')}
             </Link>
@@ -258,28 +263,39 @@ export default function StudentDashboard() {
           ) : runningContests.length + upcomingContests.length === 0 ? (
             <p className="px-5 py-8 text-center text-sm text-(--ws-muted)">{t('studentDashboard.noContestsAvailable')}</p>
           ) : (
-            <ul>
+            <ul className="space-y-2 p-3">
               {[...runningContests, ...upcomingContests].slice(0, 4).map((contest) => (
-                <li key={contest.id} className="border-b border-(--ws-border-soft) last:border-b-0">
+                <li key={contest.id}>
                   <Link
                     to={`/student/contest?open=${contest.id}`}
-                    className="block px-5 py-4 hover:bg-(--ws-hover) transition-colors"
+                    className="group flex items-center justify-between gap-3 rounded-xl border border-(--ws-border-soft) bg-(--ws-panel2)/50 px-3.5 py-3 transition-colors hover:border-(--ws-accent)/40 hover:bg-(--ws-hover)"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold truncate">{contest.title}</span>
+                    <div className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold whitespace-normal wrap-break-word group-hover:text-(--ws-accent)">{contest.title}</span>
+                      <div className="flex flex-col gap-1 text-xs text-(--ws-muted) mt-1">
+                        <div className="flex items-start gap-1.5">
+                          <Calendar size={13} className="shrink-0" aria-hidden="true" />
+                          <span className="whitespace-normal wrap-break-word">{contest.startTime ? formatVN(contest.startTime) : '-'}</span>
+                        </div>
+                        {contest.endTime && (
+                          <div className="flex items-start gap-1.5">
+                            <Clock size={13} className="shrink-0" aria-hidden="true" />
+                            <span className="whitespace-normal wrap-break-word">{t('studentDashboard.endPrefix')}: {formatVN(contest.endTime)}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
                       <span
-                        className={`shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full ${
+                        className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold px-2.5 py-1 rounded-full ${
                           contest.status === 'running'
                             ? 'bg-(--ws-verdict-ac-bg) text-(--ws-verdict-ac-fg)'
                             : 'bg-(--ws-verdict-tle-bg) text-(--ws-verdict-tle-fg)'
                         }`}
                       >
+                        <span className="w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true" />
                         {contest.status === 'running' ? t('studentDashboard.statusRunning') : t('studentDashboard.statusUpcoming')}
                       </span>
-                    </div>
-                    <div className="text-[13px] text-(--ws-muted) mt-1">
-                      {contest.startTime ? formatVN(contest.startTime) : '-'}
-                      {contest.endTime && ` · ${t('studentDashboard.deadlinePrefix')}: ${formatVN(contest.endTime)}`}
                     </div>
                   </Link>
                 </li>
@@ -289,8 +305,16 @@ export default function StudentDashboard() {
         </section>
 
         <section aria-labelledby="dash-subs" className={`${card} flex-[2_1_520px] min-w-0`}>
-          <div className="flex items-center justify-between px-5 py-[18px] border-b border-(--ws-border-soft)">
-            <h2 id="dash-subs" className="text-base font-bold">{t('studentDashboard.recentSubmissions')}</h2>
+          <div className="flex min-h-[76px] items-center justify-between gap-3 px-5 py-4 border-b border-(--ws-border-soft)">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-(--ws-accent)/10">
+                <Send size={18} className="text-(--ws-accent)" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <h2 id="dash-subs" className="text-base font-bold">{t('studentDashboard.recentSubmissions')}</h2>
+                <p className="text-[11px] text-(--ws-muted)">{t('studentDashboard.recentSubmissionsSubtitle')}</p>
+              </div>
+            </div>
             <Link to="/student/submissions" className="text-[13px] font-semibold text-(--ws-accent) hover:underline">
               {t('studentDashboard.submissionHistory')}
             </Link>
@@ -305,19 +329,19 @@ export default function StudentDashboard() {
             <p className="px-5 py-8 text-center text-sm text-(--ws-muted)">{t('studentDashboard.noSubmissions')}</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm min-w-[520px]">
+              <table className="w-full border-collapse text-sm min-w-[560px]">
                 <thead>
-                  <tr className="text-left text-xs font-semibold text-(--ws-muted) whitespace-nowrap">
-                    <th scope="col" className="px-5 py-2.5">{t('studentDashboard.thProblem')}</th>
-                    <th scope="col" className="px-2 py-2.5">{t('studentDashboard.thVerdict')}</th>
-                    <th scope="col" className="px-2 py-2.5">{t('studentDashboard.thLanguage')}</th>
-                    <th scope="col" className="px-2 py-2.5 text-right">{t('studentDashboard.thTime')}</th>
-                    <th scope="col" className="px-5 py-2.5 text-right">{t('studentDashboard.thSubmittedAt')}</th>
+                  <tr className="text-left text-[11px] font-semibold text-(--ws-muted) whitespace-nowrap bg-(--ws-panel2)/60 border-b border-(--ws-border-soft)">
+                    <th scope="col" className="px-5 py-3 uppercase tracking-wider">{t('studentDashboard.thProblem')}</th>
+                    <th scope="col" className="px-2 py-3 uppercase tracking-wider">{t('studentDashboard.thVerdict')}</th>
+                    <th scope="col" className="px-2 py-3 uppercase tracking-wider">{t('studentDashboard.thLanguage')}</th>
+                    <th scope="col" className="px-2 py-3 text-right uppercase tracking-wider">{t('studentDashboard.thTime')}</th>
+                    <th scope="col" className="px-5 py-3 text-right uppercase tracking-wider">{t('studentDashboard.thSubmittedAt')}</th>
                   </tr>
                 </thead>
-                <tbody className="font-mono text-[13px]">
+                <tbody className="text-[13px]">
                   {recentSubmissions.map((sub) => (
-                    <tr key={sub.id} className="border-t border-(--ws-border-soft) hover:bg-(--ws-hover)">
+                    <tr key={sub.id} className="border-t border-(--ws-border-soft) transition-colors hover:bg-(--ws-hover)">
                       <td className="px-5 py-3 font-sans font-medium">
                         <button
                           type="button"
@@ -331,8 +355,8 @@ export default function StudentDashboard() {
                         <span className={VERDICT_CLASS[sub.verdict] ?? 'verdict bg-(--ws-panel2) text-(--ws-muted)'}>{sub.verdict}</span>
                       </td>
                       <td className="px-2 py-3 font-sans">{formatLanguageName(sub.language)}</td>
-                      <td className="px-2 py-3 text-right whitespace-nowrap">{sub.executionTime != null ? `${sub.executionTime} ms` : '—'}</td>
-                      <td className="px-5 py-3 text-right text-(--ws-muted) whitespace-nowrap">{formatVN(sub.timestamp)}</td>
+                      <td className="px-2 py-3 text-right font-mono whitespace-nowrap">{sub.executionTime != null ? `${sub.executionTime} ms` : '—'}</td>
+                      <td className="px-5 py-3 text-right font-mono text-(--ws-muted) whitespace-nowrap">{formatVN(sub.timestamp)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -346,25 +370,74 @@ export default function StudentDashboard() {
         <TopRatedLeaderboard maxItems={5} showTitle={true} />
         {activeContest && leaderboardRows.length > 0 && (
           <section aria-labelledby="dash-lb" className={`${card} p-5`}>
-            <div className="flex items-center justify-between mb-3 pb-3 border-b border-(--ws-border-soft)">
-              <div className="min-w-0">
-                <h2 id="dash-lb" className="text-sm font-bold">BXH kỳ thi hiện tại</h2>
-                <p className="text-xs text-(--ws-muted) truncate">{activeContest.title}</p>
+            <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-(--ws-border)">
+              <div className="flex items-center gap-2 min-w-0">
+                <Trophy size={18} className="text-(--ws-accent) shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <h2 id="dash-lb" className="text-base font-bold text-(--ws-text) font-serif">BXH kỳ thi hiện tại</h2>
+                  <p className="text-[11px] text-(--ws-muted) whitespace-normal wrap-break-word">{activeContest.title}</p>
+                </div>
               </div>
               <Link to={`/student/contest?open=${activeContest.id}`} className="text-[13px] font-semibold text-(--ws-accent) hover:underline">
                 {t('instructorDashboard.viewAll')}
               </Link>
             </div>
-            <ol className="space-y-1">
-              {leaderboardRows.slice(0, 5).map((entry) => (
-                <li key={`${entry.rank}-${entry.username}`} className="flex items-center justify-between gap-3 px-2 py-2 rounded-lg hover:bg-(--ws-hover)">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="font-mono text-[13px] w-6 text-(--ws-muted)">{entry.rank}</span>
-                    <span className="text-sm font-semibold truncate">{entry.fullName}</span>
-                  </div>
-                  <span className="font-mono text-[13px]">{entry.solvedCount} AC</span>
-                </li>
-              ))}
+            <ol className="space-y-2">
+              {leaderboardRows.slice(0, 5).map((entry) => {
+                const displayName = entry.fullName?.trim() || entry.username;
+                const initial = displayName.charAt(0).toUpperCase();
+                const rankClass = entry.rank === 1
+                  ? 'bg-(--ws-warn) text-(--ws-warn)'
+                  : entry.rank === 2
+                    ? 'bg-(--ws-border) text-(--ws-text)'
+                    : entry.rank === 3
+                      ? 'bg-(--ws-warn) text-(--ws-on-accent)'
+                      : 'bg-(--ws-panel2) text-(--ws-muted)';
+
+                return (
+                  <li
+                    key={`${entry.rank}-${entry.username}`}
+                    className={`flex items-center justify-between gap-3 p-3 rounded-xl border transition-all ${
+                      entry.rank <= 3
+                        ? 'bg-(--ws-panel2) border-(--ws-warn)/30 hover:border-(--ws-warn)/60 shadow-2xs'
+                        : 'bg-(--ws-panel2)/60 border-(--ws-border) hover:border-(--ws-accent)/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 shadow-xs ${rankClass}`}>
+                        {entry.rank}
+                      </span>
+                      <div className="w-8 h-8 rounded-full bg-linear-to-br from-(--ws-accent-strong) to-(--ws-accent) text-(--ws-on-accent) flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+                        {initial}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-(--ws-text) truncate">{displayName}</p>
+                        {entry.studentCode && (
+                          <p className="text-[10px] font-mono text-(--ws-muted) mt-0.5">{entry.studentCode}</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-4 gap-x-4 shrink-0">
+                      <div className="min-w-0 text-center">
+                        <p className="text-[10px] text-(--ws-muted) whitespace-nowrap">{t('instructorContest.colSolved')}</p>
+                        <p className="text-xs font-bold tabular-nums text-(--ws-ok)">{entry.solvedCount ?? entry.solved}/{activeContest.problemCount}</p>
+                      </div>
+                      <div className="min-w-0 text-center border-l border-(--ws-border-soft) pl-3">
+                        <p className="text-[10px] text-(--ws-muted) whitespace-nowrap">{t('instructorContest.colScore')}</p>
+                        <p className="text-xs font-bold tabular-nums text-(--ws-text)">{entry.score ?? 0}</p>
+                      </div>
+                      <div className="min-w-0 text-center border-l border-(--ws-border-soft) pl-3">
+                        <p className="text-[10px] text-(--ws-muted) whitespace-nowrap">{t('instructorContest.colRuntime')}</p>
+                        <p className="text-xs font-bold tabular-nums text-(--ws-text)">{entry.score ? `${entry.runtime ?? 0} ms` : '—'}</p>
+                      </div>
+                      <div className="min-w-0 text-center border-l border-(--ws-border-soft) pl-3">
+                        <p className="text-[10px] text-(--ws-muted) whitespace-nowrap">{t('instructorContest.colPenalty')}</p>
+                        <p className="text-xs font-bold tabular-nums text-(--ws-text)">{entry.penalty ?? '—'}</p>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
           </section>
         )}

@@ -208,6 +208,7 @@ export default function Layout({ children, fullBleed = false }: { children: Reac
         { label: t('nav.dashboard'), icon: <LayoutDashboard size={20} />, path: '/instructor/dashboard' },
         { label: t('nav.class'), icon: <GraduationCap size={20} />, path: '/instructor/classes' },
         { label: t('nav.contest'), icon: <Trophy size={20} />, path: '/instructor/contest' },
+        { label: t('nav.manageSubmissions'), icon: <Send size={20} />, path: '/instructor/submission' },
         { label: t('nav.calendar'), icon: <Calendar size={20} />, path: '/instructor/calendar' },
         { label: t('nav.problemBank'), icon: <BookOpen size={20} />, path: '/instructor/problems' },
       ]

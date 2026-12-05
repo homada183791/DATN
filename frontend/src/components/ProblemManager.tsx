@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { HomeworkProblem } from '../context/HomeworkContext';
 import { useProblemsQuery, createProblem, fetchProblem, type CreateProblemDto, type ProblemDto } from '../api/problems';
 import ProblemFormModal from './ProblemFormModal';
@@ -17,6 +20,8 @@ import {
   Clock,
   HardDrive,
   Lightbulb,
+  ExternalLink,
+  Eye,
 } from 'lucide-react';
 
 interface Props {
@@ -47,6 +52,7 @@ export default function ProblemManager({ problems, onChange }: Props) {
   const [linkErr, setLinkErr] = useState('');
   const [linkingId, setLinkingId] = useState<string | null>(null);
   const [composeSaving, setComposeSaving] = useState(false);
+  const [previewProblem, setPreviewProblem] = useState<HomeworkProblem | null>(null);
 
   // Fetch Problem Bank để cho phép link bài
   const { data: bankProblems = [] } = useProblemsQuery();
@@ -194,51 +200,128 @@ export default function ProblemManager({ problems, onChange }: Props) {
             <p className="text-xs text-(--ws-muted)">{t('problemManager.empty')}</p>
           </div>
         ) : (
-          problems.map((p, i) => (
-            <div key={p.id} className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-(--ws-hover) transition-colors">
-              <span className="text-xs text-(--ws-muted) font-mono w-5 shrink-0">{i + 1}.</span>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <p className="text-sm font-medium text-(--ws-text) truncate">{p.title || t('problemManager.untitled')}</p>
+          problems.map((p, i) => {
+            const problemContent = (
+              <>
+                <span className="flex items-center gap-1.5">
+                  <span className="text-sm font-medium text-(--ws-text) truncate group-hover:text-(--ws-accent)">
+                    {p.title || t('problemManager.untitled')}
+                  </span>
+                  {p.problem_id ? (
+                    <ExternalLink size={12} className="text-(--ws-muted) shrink-0 group-hover:text-(--ws-accent)" aria-hidden="true" />
+                  ) : (
+                    <Eye size={12} className="text-(--ws-muted) shrink-0 group-hover:text-(--ws-accent)" aria-hidden="true" />
+                  )}
                   {p.problem_id && (
                     <span className="text-[9px] px-1.5 py-0.5 rounded bg-(--ws-info-soft) text-(--ws-info) border border-(--ws-info)/35 font-bold shrink-0">
                       LINKED
                     </span>
                   )}
+                </span>
+                <span className="block text-[11px] text-(--ws-muted) truncate">
+                  {p.statement?.slice(0, 60) || t('problemManager.noDescription')}
+                </span>
+              </>
+            );
+
+            return (
+              <div key={p.id} className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-(--ws-hover) transition-colors">
+                <span className="text-xs text-(--ws-muted) font-mono w-5 shrink-0">{i + 1}.</span>
+                <div className="flex-1 min-w-0">
+                  {p.problem_id ? (
+                    <Link
+                      to={`/instructor/problem/${p.problem_id}`}
+                      title={p.title}
+                      className="group block min-w-0"
+                    >
+                      {problemContent}
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewProblem(p)}
+                      title={p.title}
+                      className="group block w-full min-w-0 text-left"
+                    >
+                      {problemContent}
+                    </button>
+                  )}
                 </div>
-                <p className="text-[11px] text-(--ws-muted) truncate">{p.statement?.slice(0, 60) || t('problemManager.noDescription')}</p>
+                <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium shrink-0 ${diffChip[p.difficulty]}`}>
+                  {t(`problemForm.${diffLabel[p.difficulty]}`)}
+                </span>
+                <div className="flex items-center gap-1 shrink-0">
+                  <input
+                    type="number"
+                    min={0}
+                    max={1000}
+                    value={p.points ?? 100}
+                    onChange={(e) => updatePoints(p.id, Number(e.target.value))}
+                    className="w-16 px-2 py-1 text-xs font-semibold text-right bg-(--ws-panel2) border border-(--ws-border) rounded-lg text-(--ws-text) focus:outline-none focus:bg-(--ws-panel) focus:ring-1 focus:ring-(--ws-accent)"
+                    title={t('problemManager.editPoints')}
+                  />
+                  <span className="text-[11px] text-(--ws-muted)">{t('problemManager.pointsShort')}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => remove(p.id)}
+                  className="p-1.5 text-(--ws-muted) hover:text-(--ws-danger) rounded-md transition-colors shrink-0"
+                  title={t('problemManager.delete')}
+                >
+                  <Trash2 size={14} />
+                </button>
               </div>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium shrink-0 ${diffChip[p.difficulty]}`}>
-                {t(`problemForm.${diffLabel[p.difficulty]}`)}
-              </span>
-              <div className="flex items-center gap-1 shrink-0">
-                <input
-                  type="number"
-                  min={0}
-                  max={1000}
-                  value={p.points ?? 100}
-                  onChange={(e) => updatePoints(p.id, Number(e.target.value))}
-                  className="w-16 px-2 py-1 text-xs font-semibold text-right bg-(--ws-panel2) border border-(--ws-border) rounded-lg text-(--ws-text) focus:outline-none focus:bg-(--ws-panel) focus:ring-1 focus:ring-(--ws-accent)"
-                  title={t('problemManager.editPoints')}
-                />
-                <span className="text-[11px] text-(--ws-muted)">{t('problemManager.pointsShort')}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => remove(p.id)}
-                className="p-1.5 text-(--ws-muted) hover:text-(--ws-danger) rounded-md transition-colors shrink-0"
-                title={t('problemManager.delete')}
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
 
       <p className="text-[11px] text-(--ws-muted) mt-1.5">
         <Lightbulb size={14} className="inline-block align-[-2px] mr-1" aria-hidden="true" /><strong>{t('problemManager.createNew')}</strong>: {t('problemManager.helper')}
       </p>
+
+      {previewProblem && hasDocument && createPortal(
+        <div
+          className="fixed inset-0 bg-black/70 backdrop-blur-[2px] z-200 flex items-center justify-center p-4"
+          onClick={(event) => {
+            event.stopPropagation();
+            setPreviewProblem(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="homework-problem-preview-title"
+            className="bg-(--ws-panel) border border-(--ws-border) rounded-2xl w-full max-w-3xl max-h-[85vh] overflow-hidden shadow-2xl flex flex-col"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-(--ws-border)">
+              <div className="min-w-0">
+                <h2 id="homework-problem-preview-title" className="text-base font-bold font-serif text-(--ws-text) truncate">
+                  {previewProblem.title || t('problemManager.untitled')}
+                </h2>
+                <p className="text-xs text-(--ws-muted) mt-0.5">{t('problemSolve.statementTab')}</p>
+              </div>
+              <button
+                type="button"
+                aria-label={t('common.close')}
+                onClick={() => setPreviewProblem(null)}
+                className="p-2 rounded-lg text-(--ws-muted) hover:bg-(--ws-hover) hover:text-(--ws-text)"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto text-(--ws-text)">
+              <div className="text-sm leading-6 [&_h1]:mb-3 [&_h1]:text-lg [&_h1]:font-bold [&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-bold [&_h3]:mt-4 [&_h3]:mb-2 [&_h3]:font-semibold [&_p]:mb-3 [&_ul]:ml-5 [&_ul]:list-disc [&_ol]:ml-5 [&_ol]:list-decimal [&_code]:font-mono [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-(--ws-panel2) [&_pre]:p-3">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  {previewProblem.statement || t('problemManager.noDescription')}
+                </ReactMarkdown>
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
 
       {/* ───── Modal: Liên kết từ Ngân hàng ───── */}
       {modalType === 'link' && hasDocument && createPortal(

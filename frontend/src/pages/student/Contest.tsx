@@ -382,7 +382,12 @@ export default function Contest() {
                           {leaderboard.map((s: any) => (
                             <tr key={s.user_id ?? s.rank} className="border-b border-(--ws-border) hover:bg-(--ws-hover)">
                               <td className="py-2.5 px-3 text-sm text-(--ws-muted)">{s.rank}</td>
-                              <td className="py-2.5 px-3 text-sm text-(--ws-text) font-semibold">{s.fullName ?? s.username ?? s.email}</td>
+                              <td className="py-2.5 px-3 text-sm text-(--ws-text)">
+                                <div className="font-semibold">{s.fullName ?? s.username ?? s.email}</div>
+                                {s.studentCode && (
+                                  <div className="text-[11px] font-mono font-normal text-(--ws-muted) mt-0.5">{s.studentCode}</div>
+                                )}
+                              </td>
                               <td className="py-2.5 px-3 text-sm text-(--ws-ok) font-bold text-right">{s.solvedCount ?? s.solved}/{selectedContestData.problemCount ?? 0}</td>
                               <td className="py-2.5 px-3 text-sm text-(--ws-text) font-bold text-right">{s.score ?? 0}</td>
                               <td className="py-2.5 px-3 text-sm text-(--ws-muted) text-right">{s.score ? `${s.runtime ?? 0} ms` : '—'}</td>

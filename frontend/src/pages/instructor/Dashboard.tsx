@@ -10,6 +10,7 @@ import {
   BarChart3,
   ArrowRight,
   Plus,
+  Send,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useClass } from '../../context/ClassContext';
@@ -152,16 +153,20 @@ export default function InstructorDashboard() {
         </div>
       </div>
 
-      {/* Main Grid: Left (Classes & Submissions) & Right (Top Rated & Deadlines) */}
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* Left Column (2/3) */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Classes Overview */}
+      {/* Main Grid */}
+      <div className="grid items-start lg:grid-cols-3 gap-6">
+        {/* Classes Overview */}
+        <div className="lg:col-span-2 lg:row-start-1">
           <div className="bg-(--ws-panel) border border-(--ws-border) rounded-2xl p-6 shadow-xs">
             <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className="text-base font-bold font-serif text-(--ws-text)">{t('instructorDashboard.classesTitle')}</h3>
-                <p className="text-xs text-(--ws-muted)">{t('instructorDashboard.subtitle')}</p>
+              <div className="flex items-center gap-3">
+                <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-(--ws-info-soft)">
+                  <Users size={18} className="text-(--ws-info)" aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 className="text-base font-bold font-serif text-(--ws-text)">{t('instructorDashboard.classesTitle')}</h3>
+                  <p className="text-xs text-(--ws-muted)">{t('instructorDashboard.subtitle')}</p>
+                </div>
               </div>
               <Link to="/instructor/classes" className="text-xs text-(--ws-accent) hover:text-(--ws-accent) font-semibold flex items-center gap-1">
                 {t('instructorDashboard.viewAll')} <ArrowRight size={13} />
@@ -182,11 +187,9 @@ export default function InstructorDashboard() {
                       </div>
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-(--ws-text) group-hover:text-(--ws-accent) transition-colors truncate">
-                          {cls.name}
+                          {cls.subject ? `${cls.subject} - ${cls.name}` : cls.name}
                         </p>
-                        <p className="text-xs text-(--ws-muted) mt-0.5">
-                          {cls.code}{cls.semester ? ` • ${cls.semester}` : ''}
-                        </p>
+                        {cls.semester && <p className="text-xs text-(--ws-muted) mt-0.5">{cls.semester}</p>}
                       </div>
                     </div>
                     <span className="text-[11px] font-semibold text-(--ws-text) bg-(--ws-panel2) px-2 py-0.5 rounded-full border border-(--ws-border) shrink-0">
@@ -211,13 +214,20 @@ export default function InstructorDashboard() {
               )}
             </div>
           </div>
+        </div>
 
-          {/* Recent Submissions */}
+        {/* Recent Submissions */}
+        <div className="lg:col-span-2 lg:row-start-2">
           <div className="bg-(--ws-panel) border border-(--ws-border) rounded-2xl p-6 shadow-xs">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className="text-base font-bold font-serif text-(--ws-text)">{t('instructorDashboard.recentStudentSubmissions')}</h3>
-                <p className="text-xs text-(--ws-muted)">{t('instructorDashboard.recentSubmissionsSubtitle')}</p>
+            <div className="flex min-h-[72px] items-center justify-between gap-3 mb-3 pb-3 border-b border-(--ws-border)">
+              <div className="flex items-center gap-3">
+                <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-(--ws-accent)/10">
+                  <Send size={18} className="text-(--ws-accent)" aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 className="text-base font-bold font-serif text-(--ws-text)">{t('instructorDashboard.recentStudentSubmissions')}</h3>
+                  <p className="text-xs text-(--ws-muted)">{t('instructorDashboard.recentSubmissionsSubtitle')}</p>
+                </div>
               </div>
               <Link to="/instructor/submissions" className="text-xs text-(--ws-accent) hover:text-(--ws-accent) font-semibold flex items-center gap-1">
                 {t('instructorDashboard.viewAll')} <ArrowRight size={13} />
@@ -254,41 +264,55 @@ export default function InstructorDashboard() {
           </div>
         </div>
 
-        {/* Right Column (1/3) */}
-        <div className="space-y-6">
-          {/* Top Rated Leaderboard */}
+        {/* Top Rated Leaderboard */}
+        <div className="lg:col-start-3 lg:row-start-1">
           <TopRatedLeaderboard maxItems={5} showTitle={true} />
+        </div>
 
-          {/* Upcoming Deadlines */}
+        {/* Upcoming Deadlines */}
+        <div className="lg:col-start-3 lg:row-start-2">
           <div className="bg-(--ws-panel) border border-(--ws-border) rounded-2xl p-5 shadow-xs">
-            <div className="flex items-center justify-between mb-3 pb-3 border-b border-(--ws-border)">
-              <div>
-                <h3 className="text-sm font-bold font-serif text-(--ws-text)">{t('instructorDashboard.homeworkDeadlines')}</h3>
-                <p className="text-[11px] text-(--ws-muted)">{t('instructorDashboard.homeworkDeadlinesSubtitle')}</p>
+            <div className="flex min-h-[76px] items-center justify-between gap-3 mb-3 pb-3 border-b border-(--ws-border)">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-(--ws-warn-soft)">
+                  <Clock size={17} className="text-(--ws-warn)" aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-bold font-serif text-(--ws-text)">{t('instructorDashboard.homeworkDeadlines')}</h3>
+                  <p className="text-[11px] text-(--ws-muted)">{t('instructorDashboard.homeworkDeadlinesSubtitle')}</p>
+                </div>
               </div>
-              <Link to="/instructor/classes" className="text-xs text-(--ws-accent) font-semibold hover:underline">
-                {t('instructorDashboard.details')}
-              </Link>
             </div>
 
             <div className="space-y-2.5">
-              {allHomeworks.filter((h) => h.status === 'active').slice(0, 4).map((hw) => (
-                <div key={hw.id} className="p-3 bg-(--ws-panel2) rounded-xl border border-(--ws-border)">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-(--ws-text) truncate">{hw.title}</p>
-                      <p className="text-[11px] text-(--ws-muted) mt-0.5">{hw.className}</p>
+              {allHomeworks.filter((h) => h.status === 'active').slice(0, 4).map((hw) => {
+                const homeworkClass = myClasses.find((cls) => cls.id === hw.classId);
+                const classLabel = homeworkClass
+                  ? [homeworkClass.subject, homeworkClass.name].filter(Boolean).join(' - ')
+                  : hw.className;
+
+                return (
+                  <Link
+                    key={hw.id}
+                    to={`/instructor/class/${hw.classId}?tab=homework`}
+                    className="block p-3 bg-(--ws-panel2) rounded-xl border border-(--ws-border) hover:border-(--ws-accent)/40 hover:bg-(--ws-hover) transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-(--ws-text) truncate">{hw.title}</p>
+                        <p className="text-[11px] text-(--ws-muted) mt-0.5">{classLabel}</p>
+                      </div>
+                      <span className="text-[10px] font-semibold text-(--ws-warn) bg-(--ws-warn-soft) px-2 py-0.5 rounded-md border border-(--ws-warn)/35 shrink-0 flex items-center gap-1">
+                        <Clock size={10} /> {formatVN(hw.deadline)}
+                      </span>
                     </div>
-                    <span className="text-[10px] font-semibold text-(--ws-warn) bg-(--ws-warn-soft) px-2 py-0.5 rounded-md border border-(--ws-warn)/35 shrink-0 flex items-center gap-1">
-                      <Clock size={10} /> {formatVN(hw.deadline)}
-                    </span>
-                  </div>
-                  <div className="mt-2 pt-2 border-t border-(--ws-border)/60 flex items-center justify-between text-[11px] text-(--ws-muted)">
-                    <span>{t('instructorDashboard.submissionProgress')}</span>
-                    <span className="font-semibold text-(--ws-text)">{hw.submittedStudents}/{hw.totalStudents} {t('instructorDashboard.studentsSuffix')}</span>
-                  </div>
-                </div>
-              ))}
+                    <div className="mt-2 pt-2 border-t border-(--ws-border)/60 flex items-center justify-between text-[11px] text-(--ws-muted)">
+                      <span>{t('instructorDashboard.submissionProgress')}</span>
+                      <span className="font-semibold text-(--ws-text)">{hw.submittedStudents}/{hw.totalStudents} {t('instructorDashboard.studentsSuffix')}</span>
+                    </div>
+                  </Link>
+                );
+              })}
 
               {allHomeworks.filter((h) => h.status === 'active').length === 0 && (
                 <p className="text-xs text-(--ws-muted) text-center py-4">{t('instructorDashboard.noActiveHomework')}</p>

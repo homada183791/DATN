@@ -13,6 +13,7 @@ export interface LeaderboardEntry {
   user_id: string;
   username: string;
   fullName: string;
+  studentCode: string | null;
   email: string;
   solved: number;
   solvedCount: number;
@@ -50,7 +51,7 @@ export class LeaderboardService implements OnModuleDestroy {
   /** Kết quả thi chi tiết từng sinh viên theo từng bài (dùng cho giảng viên xem và xuất CSV) */
   async getDetailedResults(contestId: string) {
     // Xóa cache để kết quả xuất ra luôn mới nhất
-    await this.redisClient.del(`leaderboard:contest:${contestId}`);
+    await this.redisClient.del(`leaderboard:contest:v2:${contestId}`);
     const standings = await this.getLeaderboard(contestId);
 
     const contest = await this.prisma.contest.findUnique({
@@ -186,7 +187,7 @@ export class LeaderboardService implements OnModuleDestroy {
   }
 
   async getLeaderboard(contestId: string) {
-    const cacheKey = `leaderboard:contest:${contestId}`;
+    const cacheKey = `leaderboard:contest:v2:${contestId}`;
 
     // Bước 4: Đọc từ Redis Cache trước
     const cachedData = await this.redisClient.get(cacheKey);
@@ -229,7 +230,13 @@ export class LeaderboardService implements OnModuleDestroy {
       orderBy: { created_at: 'asc' }, // Bắt buộc sắp xếp tăng dần để duyệt từ đầu kỳ thi
       include: {
         user: {
-          select: { id: true, email: true, username: true },
+          select: {
+            id: true,
+            email: true,
+            username: true,
+            full_name: true,
+            student_code: true,
+          },
         },
       },
     });
@@ -239,6 +246,8 @@ export class LeaderboardService implements OnModuleDestroy {
       user_id: string;
       email: string;
       username?: string | null;
+      full_name?: string | null;
+      student_code?: string | null;
       solved: number;
       penalty: number;
       problems: Record<
@@ -258,7 +267,15 @@ export class LeaderboardService implements OnModuleDestroy {
     const sessions = await this.prisma.contestSession.findMany({
       where: { contest_id: contestId },
       include: {
-        student: { select: { id: true, email: true, username: true } },
+        student: {
+          select: {
+            id: true,
+            email: true,
+            username: true,
+            full_name: true,
+            student_code: true,
+          },
+        },
       },
     });
     for (const session of sessions) {
@@ -266,6 +283,8 @@ export class LeaderboardService implements OnModuleDestroy {
         user_id: session.student_id,
         email: session.student.email,
         username: session.student.username,
+        full_name: session.student.full_name,
+        student_code: session.student.student_code,
         solved: 0,
         penalty: 0,
         problems: {},
@@ -280,6 +299,8 @@ export class LeaderboardService implements OnModuleDestroy {
           user_id: userId,
           email: sub.user.email,
           username: sub.user.username,
+          full_name: sub.user.full_name,
+          student_code: sub.user.student_code,
           solved: 0,
           penalty: 0,
           problems: {}, // Track trạng thái của từng problem
@@ -384,11 +405,13 @@ export class LeaderboardService implements OnModuleDestroy {
         index > 0 && sameRank(rows[index - 1], row)
           ? rows.findIndex((o) => sameRank(o, row)) + 1
           : index + 1;
+      const username = stat.username ?? stat.email.split('@')[0];
       return {
         rank,
         user_id: stat.user_id,
-        username: stat.username ?? stat.email.split('@')[0],
-        fullName: stat.username ?? stat.email.split('@')[0],
+        username,
+        fullName: stat.full_name?.trim() || username,
+        studentCode: stat.student_code ?? null,
         email: stat.email,
         solved: stat.solved,
         solvedCount: stat.solved,

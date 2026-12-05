@@ -50,6 +50,7 @@ export interface LeaderboardEntryDto {
   rank: number;
   username: string;
   fullName: string;
+  studentCode?: string | null;
   email: string;
   solved: number;
   solvedCount: number;
