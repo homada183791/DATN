@@ -273,15 +273,15 @@ export default function StudentDashboard() {
                     <div className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold whitespace-normal wrap-break-word group-hover:text-(--ws-accent)">{contest.title}</span>
                       <div className="flex flex-col gap-1 text-xs text-(--ws-muted) mt-1">
-                        <div className="flex items-start gap-1.5">
+                        <span className="flex items-start gap-1.5">
                           <Calendar size={13} className="shrink-0" aria-hidden="true" />
                           <span className="whitespace-normal wrap-break-word">{contest.startTime ? formatVN(contest.startTime) : '-'}</span>
-                        </div>
+                        </span>
                         {contest.endTime && (
-                          <div className="flex items-start gap-1.5">
+                          <span className="flex items-start gap-1.5">
                             <Clock size={13} className="shrink-0" aria-hidden="true" />
                             <span className="whitespace-normal wrap-break-word">{t('studentDashboard.endPrefix')}: {formatVN(contest.endTime)}</span>
-                          </div>
+                          </span>
                         )}
                       </div>
                     </div>

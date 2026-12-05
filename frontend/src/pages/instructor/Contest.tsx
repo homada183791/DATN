@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ContestMonitor from '../../components/ContestMonitor';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +15,7 @@ import SubmissionDetailModal from '../../components/SubmissionDetailModal';
 import { useProblemsQuery, createProblem, type CreateProblemDto, type ProblemDto } from '../../api/problems';
 import ProblemFormModal from '../../components/ProblemFormModal';
 import { ApiError } from '../../api/http';
+import { createSocket } from '../../api/socket';
 import { notifyGlobalToast } from '../../context/ToastContext';
 import { toDatetimeLocal, datetimeLocalToISO, formatVNFull } from '../../utils/dateTime';
 import {
@@ -68,8 +69,78 @@ export default function InstructorContest() {
   const [form, setForm] = useState<ContestForm>(emptyContestForm);
   const [editingContest, setEditingContest] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [showResultsModal, setShowResultsModal] = useState<string | null>(null);
   const hasDocument = typeof document !== 'undefined';
   const { data: contestsData } = useContestsQuery();
+  const contestIds = (contestsData ?? []).map((contest) => contest.id);
+  const contestIdsKey = contestIds.join(',');
+  const socketRef = useRef<ReturnType<typeof createSocket> | null>(null);
+  const contestIdsRef = useRef(contestIds);
+  contestIdsRef.current = contestIds;
+  const showResultsModalRef = useRef(showResultsModal);
+  showResultsModalRef.current = showResultsModal;
+
+  useEffect(() => {
+    const socket = createSocket();
+    socketRef.current = socket;
+    let cancelled = false;
+    const joinContestRooms = () => {
+      contestIdsRef.current.forEach((contest_id) => {
+        socket.emit('join_admin_dashboard', { contest_id });
+      });
+    };
+    const refreshContestData = (contestId?: string) => {
+      void queryClient.invalidateQueries({ queryKey: ['contests'] });
+      if (contestId) {
+        void queryClient.invalidateQueries({ queryKey: ['contests', contestId, 'leaderboard'] });
+      }
+      const resultsContestId = showResultsModalRef.current;
+      if (resultsContestId && (!contestId || resultsContestId === contestId)) {
+        fetchContestResults(resultsContestId)
+          .then((results) => {
+            if (!cancelled) setResultsData(results);
+          })
+          .catch((error) => {
+            if (!cancelled) {
+              notifyGlobalToast(error instanceof ApiError ? error.message : t('instructorContest.loadResultsFailed'));
+            }
+          });
+      }
+    };
+    const handleContestUpdate = () => refreshContestData();
+    const handleLeaderboardUpdate = (payload: { contest_id?: string }) => {
+      if (!payload?.contest_id || !contestIdsRef.current.includes(payload.contest_id)) return;
+      refreshContestData(payload.contest_id);
+    };
+    const handlePresenceUpdate = (payload: { contest_id?: string }) => {
+      if (payload?.contest_id && contestIdsRef.current.includes(payload.contest_id)) {
+        void queryClient.invalidateQueries({ queryKey: ['contests'] });
+      }
+    };
+    socket.on('connect', joinContestRooms);
+    socket.on('admin_contest_update', handleContestUpdate);
+    socket.on('leaderboard_updated', handleLeaderboardUpdate);
+    socket.on('contest_presence_update', handlePresenceUpdate);
+    if (socket.connected) joinContestRooms();
+    return () => {
+      cancelled = true;
+      socket.off('connect', joinContestRooms);
+      socket.off('admin_contest_update', handleContestUpdate);
+      socket.off('leaderboard_updated', handleLeaderboardUpdate);
+      socket.off('contest_presence_update', handlePresenceUpdate);
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [queryClient, t]);
+
+  useEffect(() => {
+    const socket = socketRef.current;
+    if (socket?.connected) {
+      contestIds.forEach((contest_id) => {
+        socket.emit('join_admin_dashboard', { contest_id });
+      });
+    }
+  }, [contestIdsKey]);
 
   // Trạng thái kỳ thi tính theo giờ hiện tại ở trình duyệt, tự cập nhật đúng thời điểm bắt đầu/kết thúc
   // (không cần tải lại trang).
@@ -105,7 +176,6 @@ export default function InstructorContest() {
 
   // ── Giám sát kỳ thi & ELO state ─────────────────────────────────────────
   const [showMonitorModal, setShowMonitorModal] = useState<string | null>(null);
-  const [showResultsModal, setShowResultsModal] = useState<string | null>(null);
   const [resultsData, setResultsData] = useState<ContestResultsDto | null>(null);
   const [viewCode, setViewCode] = useState<{ submissionId: string; student: string; problem: string } | null>(null);
   const [loadingResults, setLoadingResults] = useState(false);
