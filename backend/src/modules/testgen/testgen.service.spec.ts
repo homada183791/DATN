@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { TestGenService } from './testgen.service';
-import { parseGenerators, parseSolveResponse, sameOutput } from './testgen-prompt';
+import { parseSolveResponse, parseTests, sameOutput } from './testgen-prompt';
 import type { BatchRequest, BatchResult } from '../sandbox/sandbox-batch.service';
 
 /**
@@ -52,21 +52,15 @@ const WEAK = `#include <bits/stdc++.h>
 int main(){int n;std::cin>>n;int s=0;for(int i=0;i<n;i++){int x;std::cin>>x;s+=x;}std::cout<<s<<"\\n";}`;
 const GOOD_PY = `n=int(input());print(sum(map(int,input().split())))`;
 
+const BIG = 'n=1000\nprint(n)\nprint(*[10**9]*n)\n';
 const LLM_REPLY = JSON.stringify({
-  generators: [
-    {
-      kind: 'random', name: 'rand_small', description: 'Mảng ngẫu nhiên', count: 3,
-      code: 'import random,sys\nrandom.seed(int(sys.stdin.read()))\nn=random.randint(1,50)\nprint(n)\nprint(*[random.randint(-1000,1000) for _ in range(n)])\n',
-    },
-    {
-      kind: 'edge', name: 'n_one', description: 'N = 1', count: 2,
-      code: 'import random,sys\nseed=int(sys.stdin.read())\nprint(1)\nprint([0,-10**9,10**9][seed%3])\n',
-    },
-    {
-      kind: 'adversarial', name: 'overflow', description: 'Tổng vượt int 32-bit', count: 2,
-      code: 'import random,sys\nrandom.seed(int(sys.stdin.read()))\nn=1000\nprint(n)\nprint(*[10**9-random.randint(0,5) for _ in range(n)])\n',
-    },
-    { kind: 'random', name: 'broken', description: 'thiếu', count: 1, code: 'x' },
+  tests: [
+    { name: 'basic', purpose: 'Trường hợp cơ bản', input: '4\n1 2 3 4\n' },
+    { name: 'n_one', purpose: 'N = 1', input: '1\n-1000000000' },
+    { name: 'overflow', purpose: 'Tổng vượt int 32-bit', code: BIG },
+    { name: 'dup', purpose: 'Trùng test đã có', input: '3\n1 2 3\n' },
+    { name: 'broken_gen', purpose: 'Chương trình sinh bị lỗi', code: 'raise SystemExit(1)' },
+    { name: 'empty', purpose: 'thiếu input và code' },
   ],
 });
 
@@ -133,34 +127,36 @@ describe('TestGenService (quy trình 4 bước)', () => {
     const ai: any = { isConfigured: () => true, complete: jest.fn(async () => ({ text: LLM_REPLY })) };
     const svc = new TestGenService(prisma, ai, sb as any);
 
-    await svc.start('p1', 'gv1', { reference_language: 'CPP', reference_code: REF, random_count: 3, edge_count: 2, adversarial_count: 2 });
+    await svc.start('p1', 'gv1', { reference_language: 'CPP', reference_code: REF, test_count: 10 });
     await waitDone(jobs);
     const job = jobs.get('job1');
     expect(job.error).toBeNull();
     expect(job.status).toBe('DONE');
 
-    // AI chỉ viết generator; generator hỏng bị bỏ
-    expect(job.generators.map((g: any) => g.name)).toEqual(['rand_small', 'n_one', 'overflow']);
+    // Mục thiếu cả input lẫn code bị bỏ; chương trình lỗi được báo; input trùng test cũ không lấy
+    expect(job.generators.map((g: any) => g.name)).toEqual(['basic', 'n_one', 'overflow', 'dup', 'broken_gen']);
+    expect(job.generators.map((g: any) => g.produced)).toEqual([1, 1, 1, 0, 0]);
+    expect(job.generators[4].error).toMatch(/RUNTIME_ERROR/);
     // Bước 0: lời giải mẫu được kiểm tra trên 2 test cũ trước
     expect(sb.calls[0].inputs).toHaveLength(2);
 
     const c = job.candidates as any[];
-    expect(c.length).toBe(7);
+    expect(c.map((x) => x.generator)).toEqual(['basic', 'n_one', 'overflow']);
+    expect(c[2].purpose).toBe('Tổng vượt int 32-bit');
     // Output là output THẬT của lời giải mẫu
-    const adv = c.filter((x) => x.kind === 'adversarial');
-    const nums = adv[0].input.trim().split(/\s+/).slice(1).map(Number);
-    expect(adv[0].expected_output.trim()).toBe(String(nums.reduce((a: number, b: number) => a + b, 0)));
+    expect(c.map((x) => x.expected_output.trim())).toEqual(['10', '-1000000000', '1000000000000']);
+    const adv = c.filter((x) => x.generator === 'overflow');
 
     // Bước 4: bài int bị bắt trên test đối kháng, bài Python đúng thì không; bài trùng code bỏ qua
     expect(job.summary.accepted_checked).toBe(2);
     expect(job.summary.accepted_broken).toBe(1);
     expect(job.summary.broken_submissions).toEqual(['sWeak']);
     expect(adv.every((x) => x.breaks.some((b: any) => b.submission_id === 'sWeak'))).toBe(true);
-    expect(c.filter((x) => x.kind === 'random').every((x) => x.breaks.length === 0)).toBe(true);
+    expect(c.filter((x) => x.generator !== 'overflow').every((x) => x.breaks.length === 0)).toBe(true);
 
     // Thêm test đã chọn vào bài; chọn lại thì không thêm trùng
-    await expect(svc.apply('job1', 'gv1', adv.map((x) => x.id))).resolves.toEqual({ added: 2, skipped_duplicates: 0 });
-    expect(testCases).toHaveLength(2);
+    await expect(svc.apply('job1', 'gv1', adv.map((x) => x.id))).resolves.toEqual({ added: 1, skipped_duplicates: 0 });
+    expect(testCases).toHaveLength(1);
     expect(testCases[0].is_hidden).toBe(true);
     await expect(svc.apply('job1', 'gv1', [adv[0].id])).resolves.toEqual({ added: 0, skipped_duplicates: 1 });
     await expect(svc.apply('job1', 'gv2', [adv[0].id])).rejects.toThrow();
@@ -206,9 +202,6 @@ describe('TestGenService — chế độ AI (giảng viên không có lời gi�
       time_limit: 2000,
       memory_limit: 256,
       samples: [],
-      random_count: 3,
-      edge_count: 2,
-      adversarial_count: 2,
     });
     await waitDone(jobs);
     const job = jobs.get('job1');
@@ -222,8 +215,8 @@ describe('TestGenService — chế độ AI (giảng viên không có lời gi�
     const c = job.candidates as any[];
     expect(c.filter((x) => x.verified_by === 'both').length).toBeGreaterThanOrEqual(3);
     // test đối kháng N=1000: lời giải trâu quá giờ → chỉ lời giải nhanh, vẫn giữ vì đã khớp đủ
-    const adv = c.filter((x) => x.kind === 'adversarial');
-    expect(adv.length).toBe(2);
+    const adv = c.filter((x) => x.generator === 'overflow');
+    expect(adv.length).toBe(1);
     expect(adv.every((x) => x.verified_by === 'fast')).toBe(true);
     expect(job.summary.mismatch).toBe(0);
     // bài chưa lưu: không soi bài AC cũ, không thêm thẳng vào DB, chỉ trả test cho form
@@ -249,11 +242,11 @@ describe('TestGenService — chế độ AI (giảng viên không có lời gi�
 });
 
 describe('testgen-prompt', () => {
-  it('đọc JSON generator, bỏ loại lạ / code rỗng, giới hạn count', () => {
-    const g = parseGenerators('```json\n{"generators":[{"kind":"EDGE","name":"a","count":99,"code":"print(1)  # đủ hai mươi ký tự"},{"kind":"weird","code":"print(1)................"}]}\n```');
-    expect(g).toHaveLength(1);
-    expect(g[0]).toMatchObject({ kind: 'edge', count: 8 });
-    expect(parseGenerators('không có json')).toEqual([]);
+  it('đọc JSON test, bỏ mục thiếu input/code, giới hạn số lượng', () => {
+    const reply = '```json\n{"tests":[{"name":"a","purpose":"p","input":"1"},{"name":"b"},{"name":"c","code":"print(12345)"},{"name":"d","input":"2"}]}\n```';
+    expect(parseTests(reply).map((t) => t.name)).toEqual(['a', 'c', 'd']);
+    expect(parseTests(reply, 2)).toHaveLength(2);
+    expect(parseTests('không có json')).toEqual([]);
   });
   it('đọc 2 lời giải + ví dụ trích từ đề', () => {
     const r = parseSolveResponse('{"samples":[{"input":"1","output":"2"},{"input":"x"}],"fast":{"language":"c++","code":"int main(){return 0;} // ok"},"brute":{"code":"print(2)"}}');

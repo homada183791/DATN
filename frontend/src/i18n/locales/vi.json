@@ -1568,17 +1568,13 @@
   "testgen": {
     "title": "Sinh test có kiểm chứng",
     "step1": "Lời giải: của bạn, hoặc AI tự viết 2 lời giải (nhanh + trâu)",
-    "step2": "AI viết chương trình sinh input (ngẫu nhiên, biên, đối kháng)",
+    "step2": "AI liệt kê lỗi sinh viên hay mắc, viết input cho từng lỗi",
     "step3": "Chạy trong sandbox ra input thật, lấy output đã kiểm chứng",
     "step4": "Chạy lại bài AC cũ để tìm bài thực ra sai (khi bài đã lưu)",
     "refLanguage": "Ngôn ngữ lời giải mẫu",
     "refCode": "Lời giải mẫu",
     "refHint": "Nếu có lời giải đúng, dán vào đây: hệ thống chạy nó trên các test hiện có trước, sai thì dừng. Đây là cách tin cậy nhất.",
-    "kind": {
-      "random": "Ngẫu nhiên",
-      "edge": "Biên",
-      "adversarial": "Đối kháng"
-    },
+    "testCount": "Số test",
     "needCode": "Hãy dán lời giải mẫu trước.",
     "startFailed": "Không bắt đầu được lượt sinh test.",
     "applyFailed": "Không thêm được test.",
@@ -1586,8 +1582,8 @@
     "status": {
       "PENDING": "Đang xếp hàng…",
       "REFERENCE": "Đang chạy lời giải mẫu…",
-      "GENERATORS": "AI đang viết chương trình sinh input…",
-      "INPUTS": "Đang chạy generator trong sandbox…",
+      "GENERATORS": "AI đang liệt kê lỗi và viết input…",
+      "INPUTS": "Đang chuẩn bị input…",
       "CHECKING": "Đang chạy lại các bài AC cũ…",
       "DONE": "Xong",
       "FAILED": "Thất bại",
@@ -1600,7 +1596,7 @@
     "strong": "Không bài AC nào trong {{total}} bài bị sai trên test mới.",
     "noAccepted": "Bài này chưa có bài nộp AC nào để kiểm tra lại.",
     "stats": "Sinh {{gen}} input, giữ {{kept}} test, bỏ {{dropped}} (lời giải lỗi hoặc quá giờ). Bài đang có {{existing}} test.",
-    "generators": "Chương trình sinh input do AI viết",
+    "generators": "Lỗi cần bắt và input do AI đề xuất",
     "genError": "lỗi",
     "produced": "{{n}} input",
     "candidates": "Test sinh ra",
@@ -1609,7 +1605,7 @@
     "selectBreaking": "Chỉ chọn test bắt lỗi",
     "selectOne": "Chọn test {{id}}",
     "col": {
-      "kind": "Loại",
+      "purpose": "Lỗi nhắm tới",
       "input": "Input",
       "output": "Output",
       "time": "Thời gian",

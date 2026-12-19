@@ -11,19 +11,19 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AiProvider } from '../ai/ai-provider';
 import { SandboxBatchService, type BatchItem } from '../sandbox/sandbox-batch.service';
 import {
-  buildGeneratorPrompt,
   buildSolvePrompt,
-  parseGenerators,
+  buildTestPrompt,
   parseSolveResponse,
+  parseTests,
   sameOutput,
   type AiSolution,
-  type GeneratorKind,
-  type GeneratorSpec,
+  type TestSpec,
 } from './testgen-prompt';
 import type { StartDraftTestGenDto, StartTestGenDto } from './dto/start-testgen.dto';
 
 const MAX_INPUT_BYTES = 1_000_000;
 const MAX_ACCEPTED = 30;
+const DEFAULT_TEST_COUNT = 10;
 const PREVIEW = 400;
 const SOLVE_ATTEMPTS = 3;
 const BRUTE_TIME_MS = 3_000;
@@ -46,8 +46,9 @@ interface Spec {
 
 export interface Candidate {
   id: string;
-  kind: GeneratorKind;
   generator: string;
+  /** Lỗi mà test nhắm vào, do LLM nêu. */
+  purpose: string;
   input: string;
   expected_output: string;
   input_bytes: number;
@@ -60,7 +61,7 @@ export interface Candidate {
   breaks: Array<{ submission_id: string; verdict: string }>;
 }
 
-export interface GeneratorReport extends GeneratorSpec {
+export interface TestReport extends TestSpec {
   produced: number;
   error?: string;
 }
@@ -149,11 +150,7 @@ export class TestGenService {
         reference_code: mode === 'REFERENCE' ? dto.reference_code : null,
         spec: spec ? (spec as unknown as Prisma.InputJsonValue) : undefined,
         summary: {
-          counts: {
-            random: dto.random_count ?? 6,
-            edge: dto.edge_count ?? 4,
-            adversarial: dto.adversarial_count ?? 3,
-          },
+          test_count: dto.test_count ?? DEFAULT_TEST_COUNT,
           reference_version: dto.reference_version ?? null,
         },
       },
@@ -256,7 +253,7 @@ export class TestGenService {
   private async run(jobId: string) {
     const job = await this.prisma.testGenJob.findUniqueOrThrow({ where: { id: jobId } });
     const { spec, known, visible } = await this.loadSpec(job);
-    const summary0 = (job.summary ?? {}) as { counts: Record<GeneratorKind, number>; reference_version?: string | null };
+    const summary0 = (job.summary ?? {}) as { test_count?: number; reference_version?: string | null };
     const mode = job.mode as Mode;
     const tl = spec.time_limit;
 
@@ -284,15 +281,16 @@ export class TestGenService {
       });
     }
 
-    // Bước 1: AI viết chương trình sinh input.
+    // Bước 1: AI nêu lỗi cần bắt và viết input cho từng lỗi.
     await this.setStatus(jobId, 'GENERATORS');
-    const prompt = buildGeneratorPrompt({
+    const count = summary0.test_count ?? DEFAULT_TEST_COUNT;
+    const prompt = buildTestPrompt({
       title: spec.title,
       description: spec.description,
       samples: visible,
       referenceCode: main.code,
       referenceLanguage: main.language,
-      counts: summary0.counts,
+      count,
       timeLimitMs: tl,
       needSmall: mode === 'AI',
     });
@@ -305,21 +303,21 @@ export class TestGenService {
       temperature: 0.4,
       timeoutMs: 120_000,
     });
-    const specs = this.fitCounts(parseGenerators(res.text), summary0.counts);
-    if (specs.length === 0) throw new Error('AI không trả về chương trình sinh input hợp lệ.');
+    const specs = parseTests(res.text, count);
+    if (specs.length === 0) throw new Error('AI không trả về test hợp lệ.');
     await this.prisma.testGenJob.update({
       where: { id: jobId },
-      data: { generators: specs.map((g) => ({ ...g, produced: 0 })) as unknown as Prisma.InputJsonValue },
+      data: { generators: specs.map((t) => ({ ...t, produced: 0 })) as unknown as Prisma.InputJsonValue },
     });
 
-    // Bước 2: chạy generator trong sandbox, input = seed.
+    // Bước 2: input viết thẳng dùng luôn; input lớn thì chạy chương trình sinh trong sandbox.
     await this.setStatus(jobId, 'INPUTS');
-    const { reports, raw } = await this.runGenerators(specs, known);
+    const { reports, raw } = await this.buildInputs(specs, known);
     await this.prisma.testGenJob.update({
       where: { id: jobId },
       data: { generators: reports as unknown as Prisma.InputJsonValue },
     });
-    if (raw.length === 0) throw new Error('Các chương trình sinh input đều lỗi hoặc không ra input mới.');
+    if (raw.length === 0) throw new Error('Không có input mới nào dùng được (lỗi, quá lớn hoặc trùng test đã có).');
 
     // Bước 3: lấy output. Chạy với giới hạn gấp 3 để nhận ra test quá nặng thay vì bỏ ngay.
     await this.setStatus(jobId, 'REFERENCE');
@@ -360,8 +358,8 @@ export class TestGenService {
       }
       const c: Candidate = {
         id: `t${i + 1}`,
-        kind: r.kind,
         generator: r.generator,
+        purpose: r.purpose,
         input: r.input,
         expected_output: out.stdout,
         input_bytes: Buffer.byteLength(r.input),
@@ -406,7 +404,6 @@ export class TestGenService {
       ({ checked } = await this.checkAccepted(job.problem_id, candidates, tl, spec.memory_limit, broken));
     }
 
-    const byKind = (k: GeneratorKind) => candidates.filter((c) => c.kind === k).length;
     await this.prisma.testGenJob.update({
       where: { id: jobId },
       data: {
@@ -421,7 +418,6 @@ export class TestGenService {
           agree,
           mismatch,
           unverified,
-          by_kind: { random: byKind('random'), edge: byKind('edge'), adversarial: byKind('adversarial') },
           accepted_checked: checked,
           accepted_broken: broken.size,
           broken_submissions: [...broken],
@@ -521,37 +517,38 @@ export class TestGenService {
     return null;
   }
 
-  private async runGenerators(specs: GeneratorSpec[], known: Sample[]) {
-    const reports: GeneratorReport[] = [];
-    const raw: Array<{ kind: GeneratorKind; generator: string; input: string }> = [];
+  private async buildInputs(specs: TestSpec[], known: Sample[]) {
+    const reports: TestReport[] = [];
+    const raw: Array<{ generator: string; purpose: string; input: string }> = [];
     const seen = new Set(known.map((t) => norm(t.input)));
-    for (const g of specs) {
-      const out = await this.sandbox.run({
-        language: 'PYTHON',
-        source_code: g.code,
-        inputs: Array.from({ length: g.count }, (_, i) => `${i + 1}\n`),
-        time_limit_ms: 10_000,
-        memory_limit_mb: 512,
-      });
-      const report: GeneratorReport = { ...g, produced: 0 };
-      if (out.compile_error || out.error) {
-        report.error = (out.compile_error || out.error || '').slice(0, 500);
-      } else {
-        const errs: string[] = [];
-        out.results.forEach((r: BatchItem) => {
-          if (r.status !== 'OK') return errs.push(`${r.status}: ${r.stderr.slice(0, 200)}`);
-          const input = r.stdout.replace(/\r\n/g, '\n');
-          const key = input.trim();
-          if (!key) return errs.push('generator in ra rỗng');
-          if (Buffer.byteLength(input) > MAX_INPUT_BYTES) return errs.push('input quá 1 MB');
-          if (seen.has(key)) return;
-          seen.add(key);
-          raw.push({ kind: g.kind, generator: g.name, input: input.endsWith('\n') ? input : `${input}\n` });
-          report.produced++;
-        });
-        if (errs.length && report.produced === 0) report.error = errs[0];
-      }
+    for (const t of specs) {
+      const report: TestReport = { ...t, produced: 0 };
       reports.push(report);
+      let text = t.input;
+      if (text === undefined) {
+        const out = await this.sandbox.run({
+          language: 'PYTHON',
+          source_code: t.code!,
+          inputs: [''],
+          time_limit_ms: 10_000,
+          memory_limit_mb: 512,
+        });
+        const r = out.results[0];
+        if (out.compile_error || out.error || !r || r.status !== 'OK') {
+          report.error = (out.compile_error || out.error || `${r?.status ?? 'không chạy'}: ${r?.stderr ?? ''}`).slice(0, 500);
+          continue;
+        }
+        text = r.stdout;
+      }
+      const input = text.replace(/\r\n/g, '\n');
+      const key = input.trim();
+      if (!key) report.error = 'chương trình sinh in ra rỗng';
+      else if (Buffer.byteLength(input) > MAX_INPUT_BYTES) report.error = 'input quá 1 MB';
+      else if (!seen.has(key)) {
+        seen.add(key);
+        raw.push({ generator: t.name, purpose: t.purpose, input: input.endsWith('\n') ? input : `${input}\n` });
+        report.produced = 1;
+      }
     }
     return { reports, raw };
   }
@@ -595,22 +592,6 @@ export class TestGenService {
       });
     }
     return { checked: picked.length };
-  }
-
-  /** Chia lại số seed cho khớp số test giảng viên yêu cầu theo từng loại. */
-  private fitCounts(specs: GeneratorSpec[], counts: Record<GeneratorKind, number>) {
-    const out: GeneratorSpec[] = [];
-    for (const kind of ['random', 'edge', 'adversarial'] as GeneratorKind[]) {
-      const list = specs.filter((g) => g.kind === kind);
-      const want = Math.max(0, counts[kind] ?? 0);
-      if (!list.length || want === 0) continue;
-      const base = Math.floor(want / list.length);
-      list.forEach((g, i) => {
-        const count = base + (i < want % list.length ? 1 : 0);
-        if (count > 0) out.push({ ...g, count });
-      });
-    }
-    return out;
   }
 
   private setStatus(jobId: string, status: string) {

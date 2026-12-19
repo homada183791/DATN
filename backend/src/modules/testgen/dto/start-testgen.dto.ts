@@ -12,6 +12,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { MAX_TEST_COUNT } from '../testgen-prompt';
 
 export class StartTestGenDto {
   /** Bỏ trống = AI tự viết 2 lời giải (nhanh + trâu) để chấm chéo. */
@@ -29,14 +30,8 @@ export class StartTestGenDto {
   @MaxLength(60_000)
   reference_code?: string;
 
-  @IsOptional() @IsInt() @Min(0) @Max(15)
-  random_count?: number;
-
-  @IsOptional() @IsInt() @Min(0) @Max(15)
-  edge_count?: number;
-
-  @IsOptional() @IsInt() @Min(0) @Max(10)
-  adversarial_count?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(MAX_TEST_COUNT)
+  test_count?: number;
 }
 
 export class SampleDto {

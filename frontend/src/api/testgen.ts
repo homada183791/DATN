@@ -1,13 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from './http';
 
-export type TestGenKind = 'random' | 'edge' | 'adversarial';
 export type TestGenStatus = 'PENDING' | 'SOLVING' | 'REFERENCE' | 'GENERATORS' | 'INPUTS' | 'CHECKING' | 'DONE' | 'FAILED';
 
 export interface TestGenCandidate {
   id: string;
-  kind: TestGenKind;
   generator: string;
+  purpose?: string;
   input: string;
   expected_output: string;
   input_bytes: number;
@@ -20,11 +19,10 @@ export interface TestGenCandidate {
 }
 
 export interface TestGenGenerator {
-  kind: TestGenKind;
   name: string;
-  description: string;
-  count: number;
-  code: string;
+  purpose?: string;
+  input?: string;
+  code?: string;
   produced: number;
   error?: string;
 }
@@ -95,9 +93,7 @@ export interface StartTestGenBody {
   reference_language?: string;
   reference_version?: string;
   reference_code?: string;
-  random_count: number;
-  edge_count: number;
-  adversarial_count: number;
+  test_count: number;
 }
 
 /** problemId = bài đã lưu; không có problemId = sinh trong form tạo đề (gửi kèm draft). */

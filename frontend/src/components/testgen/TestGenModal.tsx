@@ -12,7 +12,6 @@ import {
   useTestGenJob,
   type DraftSpec,
   type TestGenCandidate,
-  type TestGenKind,
   type TestGenStatus,
 } from '../../api/testgen';
 import { SUPPORTED_LANGUAGES, getLanguageLabel, mapVersionToApi } from '../../config/languages';
@@ -25,16 +24,11 @@ const VERIFY_STYLE: Record<TestGenCandidate['verified_by'], string> = {
   both: 'text-(--ws-ok)',
   fast: 'text-(--ws-warn)',
 };
-const KIND_STYLE: Record<TestGenKind, string> = {
-  random: 'bg-(--ws-info-soft) text-(--ws-info)',
-  edge: 'bg-(--ws-warn-soft) text-(--ws-warn)',
-  adversarial: 'bg-(--ws-danger-soft) text-(--ws-danger)',
-};
 const fmtBytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`);
 
 /**
  * Sinh test có kiểm chứng (giảng viên):
- * lời giải (của GV, hoặc AI viết 2 lời giải tự chấm chéo) → AI viết chương trình sinh input → chạy trong sandbox
+ * lời giải (của GV, hoặc AI viết 2 lời giải tự chấm chéo) → AI nêu lỗi hay mắc và viết input cho từng lỗi (phương pháp M4)
  * → lấy output → chạy lại bài AC cũ.
  * Hai chỗ dùng: bài đã lưu (problemId, thêm thẳng vào bài) và form tạo đề (draft, trả test về form).
  */
@@ -69,7 +63,7 @@ export default function TestGenModal({
 
   const [versionId, setVersionId] = useState('CPP17');
   const [code, setCode] = useState('');
-  const [counts, setCounts] = useState({ random: 6, edge: 4, adversarial: 3 });
+  const [testCount, setTestCount] = useState(10);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [openGen, setOpenGen] = useState<number | null>(null);
 
@@ -103,9 +97,7 @@ export default function TestGenModal({
         ...(hasCode
           ? { reference_language: api.language, reference_version: api.language_version, reference_code: code }
           : {}),
-        random_count: counts.random,
-        edge_count: counts.edge,
-        adversarial_count: counts.adversarial,
+        test_count: testCount,
         ...(draft ? draft.spec : {}),
       });
       setJobId(res.id);
@@ -194,19 +186,17 @@ export default function TestGenModal({
                     ))}
                   </select>
                 </label>
-                {(['random', 'edge', 'adversarial'] as const).map((k) => (
-                  <label key={k} className="text-sm">
-                    <span className="block font-semibold mb-1">{t(`testgen.kind.${k}`)}</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={k === 'adversarial' ? 10 : 15}
-                      value={counts[k]}
-                      onChange={(e) => setCounts((c) => ({ ...c, [k]: Math.max(0, Math.min(15, Number(e.target.value) || 0)) }))}
-                      className="w-24 min-h-10 rounded-lg border border-(--ws-border) bg-(--ws-panel2) px-3"
-                    />
-                  </label>
-                ))}
+                <label className="text-sm">
+                  <span className="block font-semibold mb-1">{t('testgen.testCount')}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={testCount}
+                    onChange={(e) => setTestCount(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
+                    className="w-24 min-h-10 rounded-lg border border-(--ws-border) bg-(--ws-panel2) px-3"
+                  />
+                </label>
               </div>
               <div>
                 <p className="text-sm font-semibold mb-1">
@@ -329,9 +319,8 @@ export default function TestGenModal({
                           aria-expanded={openGen === i}
                           className="w-full flex items-center gap-2 px-3 py-2 text-left text-sm"
                         >
-                          <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${KIND_STYLE[g.kind]}`}>{t(`testgen.kind.${g.kind}`)}</span>
                           <span className="font-mono font-semibold">{g.name}</span>
-                          <span className="text-(--ws-muted) truncate flex-1">{g.description}</span>
+                          <span className="text-(--ws-muted) truncate flex-1">{g.purpose}</span>
                           {g.error ? (
                             <span className="text-xs text-(--ws-danger)">{t('testgen.genError')}</span>
                           ) : (
@@ -342,7 +331,7 @@ export default function TestGenModal({
                         {openGen === i && (
                           <div className="px-3 pb-3 space-y-2">
                             {g.error && <pre className="text-xs text-(--ws-danger) whitespace-pre-wrap font-mono">{g.error}</pre>}
-                            <pre className="max-h-60 overflow-auto rounded-md bg-(--ws-panel2) p-3 text-xs font-mono">{g.code}</pre>
+                            <pre className="max-h-60 overflow-auto rounded-md bg-(--ws-panel2) p-3 text-xs font-mono">{g.code ?? g.input}</pre>
                           </div>
                         )}
                       </li>
@@ -377,7 +366,7 @@ export default function TestGenModal({
                       <thead className="bg-(--ws-panel2) text-(--ws-muted)">
                         <tr>
                           <th className="w-8 px-2 py-2" />
-                          <th className="px-2 py-2 text-left">{t('testgen.col.kind')}</th>
+                          <th className="px-2 py-2 text-left">{t('testgen.col.purpose')}</th>
                           <th className="px-2 py-2 text-left">{t('testgen.col.input')}</th>
                           <th className="px-2 py-2 text-left">{t('testgen.col.output')}</th>
                           <th className="px-2 py-2 text-left">{t('testgen.col.verified')}</th>
@@ -396,9 +385,9 @@ export default function TestGenModal({
                                 aria-label={t('testgen.selectOne', { id: c.id })}
                               />
                             </td>
-                            <td className="px-2 py-2 whitespace-nowrap">
-                              <span className={`px-2 py-0.5 rounded font-bold ${KIND_STYLE[c.kind]}`}>{t(`testgen.kind.${c.kind}`)}</span>
-                              <div className="mt-1 font-mono text-(--ws-faint)">{c.generator}</div>
+                            <td className="px-2 py-2 min-w-40 max-w-56">
+                              <p>{c.purpose}</p>
+                              <div className="mt-1 font-mono text-(--ws-faint) break-all">{c.generator}</div>
                             </td>
                             <td className="px-2 py-2 max-w-xs">
                               <pre className="max-h-20 overflow-hidden whitespace-pre-wrap break-all font-mono">{c.input}</pre>

@@ -1568,17 +1568,13 @@
   "testgen": {
     "title": "Verified test generation",
     "step1": "Solution: yours, or AI writes 2 solutions (fast + brute force)",
-    "step2": "AI writes input generators (random, edge, adversarial)",
+    "step2": "AI lists common student mistakes and writes an input for each",
     "step3": "Run in the sandbox for real inputs and verified outputs",
     "step4": "Re-run old accepted submissions to find wrong ones (saved problems)",
     "refLanguage": "Reference language",
     "refCode": "Reference solution",
     "refHint": "If you have a correct solution, paste it here: it is run on the existing tests first and generation stops if it fails. This is the most reliable option.",
-    "kind": {
-      "random": "Random",
-      "edge": "Edge",
-      "adversarial": "Adversarial"
-    },
+    "testCount": "Number of tests",
     "needCode": "Paste the reference solution first.",
     "startFailed": "Could not start test generation.",
     "applyFailed": "Could not add tests.",
@@ -1586,8 +1582,8 @@
     "status": {
       "PENDING": "Queued…",
       "REFERENCE": "Running the reference solution…",
-      "GENERATORS": "AI is writing input generators…",
-      "INPUTS": "Running generators in the sandbox…",
+      "GENERATORS": "AI is listing mistakes and writing inputs…",
+      "INPUTS": "Preparing inputs…",
       "CHECKING": "Re-running old accepted submissions…",
       "DONE": "Done",
       "FAILED": "Failed",
@@ -1600,7 +1596,7 @@
     "strong": "None of the {{total}} accepted submissions fail the new tests.",
     "noAccepted": "This problem has no accepted submissions to re-check yet.",
     "stats": "Generated {{gen}} inputs, kept {{kept}}, dropped {{dropped}} (solution failed or too slow). The problem has {{existing}} tests.",
-    "generators": "Input generators written by AI",
+    "generators": "Targeted mistakes and inputs proposed by AI",
     "genError": "error",
     "produced": "{{n}} inputs",
     "candidates": "Generated tests",
@@ -1609,7 +1605,7 @@
     "selectBreaking": "Only tests that catch bugs",
     "selectOne": "Select test {{id}}",
     "col": {
-      "kind": "Kind",
+      "purpose": "Targeted mistake",
       "input": "Input",
       "output": "Output",
       "time": "Time",
