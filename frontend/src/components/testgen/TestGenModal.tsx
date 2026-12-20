@@ -274,6 +274,26 @@ export default function TestGenModal({
                 </>
               )}
 
+              {s.validator && (
+                <section className="rounded-lg border border-(--ws-border-soft) px-3 py-2 text-xs space-y-1">
+                  <p className="font-semibold">
+                    {s.validator.used ? t('testgen.validatorUsed', { n: s.validator.rejected.length }) : t('testgen.validatorOff')}
+                  </p>
+                  {s.validator.note && <p className="text-(--ws-warn)">{s.validator.note}</p>}
+                  {s.validator.rejected.map((r) => (
+                    <p key={r.name} className="text-(--ws-muted)">
+                      <span className="font-mono">{r.name}</span>: {r.reason}
+                    </p>
+                  ))}
+                  {s.validator.code && (
+                    <details>
+                      <summary className="cursor-pointer text-(--ws-accent)">{t('testgen.validatorCode')}</summary>
+                      <pre className="mt-1 max-h-48 overflow-auto rounded-md bg-(--ws-panel2) p-2 font-mono">{s.validator.code}</pre>
+                    </details>
+                  )}
+                </section>
+              )}
+
               {data.solutions && (
                 <section>
                   <h4 className="text-sm font-bold mb-1">{t('testgen.aiSolutions')}</h4>

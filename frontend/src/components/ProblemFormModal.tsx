@@ -837,7 +837,7 @@ Output: 6
                       type="button"
                       onClick={openTestGen}
                       className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-(--ws-ok)/35 bg-(--ws-ok-soft) text-(--ws-ok) hover:bg-(--ws-ok-soft) text-xs font-semibold transition-colors shadow-2xs"
-                      title="AI viết chương trình sinh input và lời giải, chạy trong sandbox để ra test đã kiểm chứng"
+                      title="AI nêu lỗi hay mắc và viết input cho từng lỗi; output do lời giải chạy trong sandbox"
                     >
                       <Sparkles size={14} className="text-(--ws-ok)" />
                       Tự sinh test bằng AI

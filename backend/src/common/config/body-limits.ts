@@ -11,8 +11,8 @@ export function registerLargeBodyRoutes(app: INestApplication) {
   const routes: Array<[string, string]> = [
     // Kết quả sinh test từ máy chấm (input sinh ra + stdout) có thể vài MB
     ['/api/v1/webhook/judge/batch', '40mb'],
-    // Đề kèm test lớn (test sinh bằng AI có thể tới ~1 MB/test) khi tạo / sửa bài
-    ['/api/v1/problems', '20mb'],
+    // Đề kèm test lớn (test sinh bằng AI có thể tới ~4 MB/test) khi tạo / sửa bài
+    ['/api/v1/problems', '40mb'],
   ];
   for (const [path, limit] of routes) {
     const parser = json({ limit });

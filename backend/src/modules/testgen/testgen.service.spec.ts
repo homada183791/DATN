@@ -241,6 +241,39 @@ describe('TestGenService — chế độ AI (giảng viên không có lời gi�
   }, 30_000);
 });
 
+describe('TestGenService — kiểm tra ràng buộc input', () => {
+  const VALIDATOR = 'import sys\na=sys.stdin.read().split()\nif any(abs(int(x))>10**9 for x in a[1:]):\n    print("vuot mien")\n    sys.exit(1)\n';
+  const REPLY = JSON.stringify({
+    tests: [
+      { name: 'ok', purpose: 'hợp lệ', input: '2\n4 5\n' },
+      { name: 'too_big', purpose: 'vượt miền', input: '2\n3000000000 1\n' },
+    ],
+  });
+  const runWith = async (replies: string[]) => {
+    const { prisma, jobs } = makePrisma();
+    const ai: any = { isConfigured: () => true, complete: jest.fn(async () => ({ text: replies.shift() })) };
+    const svc = new TestGenService(prisma, ai, localSandbox() as any);
+    await svc.start('p1', 'gv1', { reference_language: 'CPP', reference_code: REF, test_count: 2 });
+    await waitDone(jobs);
+    return { job: jobs.get('job1'), ai };
+  };
+
+  it('loại input vi phạm đề, và gọi lại AI khi câu trả lời đầu hỏng', async () => {
+    const { job, ai } = await runWith(['không phải json', REPLY, JSON.stringify({ validator: VALIDATOR })]);
+    expect(job.status).toBe('DONE');
+    expect(ai.complete).toHaveBeenCalledTimes(3);
+    expect(job.candidates.map((c: any) => c.generator)).toEqual(['ok']);
+    expect(job.summary.validator).toMatchObject({ used: true, rejected: [{ name: 'too_big', reason: 'vuot mien' }] });
+  }, 60_000);
+
+  it('bỏ qua chương trình kiểm tra nếu nó từ chối cả test mẫu', async () => {
+    const { job } = await runWith([REPLY, JSON.stringify({ validator: 'import sys\nprint("tu choi tat")\nsys.exit(1)\n' })]);
+    expect(job.status).toBe('DONE');
+    expect(job.candidates).toHaveLength(2);
+    expect(job.summary.validator.used).toBe(false);
+  }, 60_000);
+});
+
 describe('testgen-prompt', () => {
   it('đọc JSON test, bỏ mục thiếu input/code, giới hạn số lượng', () => {
     const reply = '```json\n{"tests":[{"name":"a","purpose":"p","input":"1"},{"name":"b"},{"name":"c","code":"print(12345)"},{"name":"d","input":"2"}]}\n```';
@@ -255,7 +288,9 @@ describe('testgen-prompt', () => {
     expect(r.brute).toBeNull(); // code quá ngắn
   });
   it('so output như máy chấm', () => {
-    expect(sameOutput('6\r\n', ' 6 ')).toBe(true);
+    expect(sameOutput('6\r\n', '6 ')).toBe(true);
+    expect(sameOutput('1 2 \n3 4 \n', '1 2\n3 4')).toBe(true);
+    expect(sameOutput('1  2', '1 2')).toBe(false);
     expect(sameOutput('6', '7')).toBe(false);
   });
 });

@@ -14,7 +14,8 @@ const SANDBOX_HOME = '/home/sandbox';
 const COMPILE_MEMORY_MB = 512;
 const COMPILE_TIMEOUT_MS = 10000;
 const HARD_CAP_GRACE_MS = 3000;
-const MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
+// Phải lớn hơn MAX_INPUT_BYTES của testgen (4 MB), nếu không input sinh ra bị cắt cụt mà vẫn được dùng.
+const MAX_OUTPUT_BYTES = 5 * 1024 * 1024;
 
 export interface TestCase {
   index?: number;
@@ -74,6 +75,9 @@ export interface TestCaseProgress {
   total_tests: number;
   testcase_index: number;
 }
+
+/** Bỏ khoảng trắng cuối mỗi dòng và dòng trống đầu/cuối. Dùng split/trimEnd để không bị regex chậm trên output lớn. */
+const normalizeOutput = (s: string) => s.split('\n').map((line) => line.trimEnd()).join('\n').trim();
 
 export class DockerRunner {
   static async pullSandboxImage() {
@@ -145,9 +149,7 @@ export class DockerRunner {
         } else if (result.exitCode !== 0) {
           status = 'RUNTIME_ERROR';
         } else {
-          const expected = tc.expected_output.trim().replace(/\r\n/g, '\n');
-          const actual = result.stdout.trim().replace(/\r\n/g, '\n');
-          if (actual !== expected) status = 'WRONG_ANSWER';
+          if (normalizeOutput(result.stdout) !== normalizeOutput(tc.expected_output)) status = 'WRONG_ANSWER';
         }
 
         results.push({

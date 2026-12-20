@@ -56,6 +56,7 @@ export interface TestGenJob {
     mismatch?: number;
     unverified?: number;
     draft?: boolean;
+    validator?: { used: boolean; note: string; code?: string; rejected: Array<{ name: string; reason: string }> };
   };
   applied_count: number;
   created_at: string;
