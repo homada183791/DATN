@@ -364,7 +364,7 @@ export class ContestsService {
       this.prisma.contestSession.findMany({
         where: { contest_id: contestId },
         include: {
-          student: { select: { id: true, email: true, username: true, full_name: true } },
+          student: { select: { id: true, email: true, username: true, full_name: true, student_code: true } },
         },
         orderBy: [{ cheat_warnings: 'desc' }, { updated_at: 'desc' }],
       }),
@@ -385,6 +385,7 @@ export class ContestsService {
           student_id: s.student_id,
           username: s.student.username ?? s.student.email.split('@')[0],
           full_name: s.student.full_name ?? null,
+          student_code: s.student.student_code ?? null,
           email: s.student.email,
           cheat_warnings: s.cheat_warnings,
           is_disqualified: s.is_disqualified,
@@ -470,31 +471,43 @@ export class ContestsService {
       };
     }
 
+    const existingSession = await this.prisma.contestSession.findUnique({
+      where: {
+        contest_id_student_id: { contest_id: contestId, student_id: studentId },
+      },
+    });
+    if (existingSession?.is_disqualified) {
+      return {
+        success: true,
+        cheat_warnings: existingSession.cheat_warnings,
+        is_disqualified: true,
+        max_warnings: contest.max_cheat_warnings,
+      };
+    }
+
+    const maxWarnings = contest.max_cheat_warnings;
+    const nextWarningCount = Math.min(
+      (existingSession?.cheat_warnings ?? 0) + 1,
+      maxWarnings,
+    );
+    const isDisqualified = nextWarningCount >= maxWarnings;
+
     const session = await this.prisma.contestSession.upsert({
       where: {
         contest_id_student_id: { contest_id: contestId, student_id: studentId },
       },
-      update: { cheat_warnings: { increment: 1 } },
+      update: {
+        cheat_warnings: nextWarningCount,
+        is_disqualified: isDisqualified,
+      },
       create: {
         contest_id: contestId,
         student_id: studentId,
-        cheat_warnings: 1,
-        is_disqualified: false,
+        cheat_warnings: nextWarningCount,
+        is_disqualified: isDisqualified,
       },
       include: { student: { select: { email: true, username: true } } },
     });
-
-    let isDisqualified = session.is_disqualified;
-    if (
-      session.cheat_warnings >= contest.max_cheat_warnings &&
-      !isDisqualified
-    ) {
-      isDisqualified = true;
-      await this.prisma.contestSession.update({
-        where: { id: session.id },
-        data: { is_disqualified: true },
-      });
-    }
 
     // Lưu từng lần vi phạm để xem lại sau kỳ thi; lỗi ghi nhật ký không chặn việc cảnh báo.
     const violation = await this.prisma.contestViolation

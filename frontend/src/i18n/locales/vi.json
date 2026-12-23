@@ -1150,7 +1150,7 @@
   "problemSolve": {
     "fallbackProblemTitle": "Bài tập",
     "restoredCodeToast": "Đã nạp lại mã nguồn lần nộp thứ {{id}} vào Editor!",
-    "disqualifiedToast": "BẠN ĐÃ BỊ TRUẤT QUYỀN THI do vi phạm quy chế thi cử quá {{max}} lần!",
+    "disqualifiedToast": "BẠN ĐÃ BỊ TRUẤT QUYỀN THI do vi phạm quy chế thi cử!",
     "cheatWarningToast": "CẢNH BÁO GIAN LẬN: {{reason}}! Lần vi phạm {{count}}/{{max}}. Vi phạm {{max}} lần sẽ bị truất quyền thi.",
     "countdownTitle": "Thời gian còn lại của kỳ thi",
     "timeUpTitle": "Đã hết giờ làm bài",

@@ -8,6 +8,7 @@ import { useClassesQuery } from '../api/classes';
 import { useNotifications } from '../context/NotificationContext';
 import { useLockdownActive, useRegisteredContestLock } from '../context/lockdownStore';
 import { notifyGlobalToast } from '../context/ToastContext';
+import { apiFetch } from '../api/http';
 import CompleteProfileModal from './CompleteProfileModal';
 import {
   LayoutDashboard,
@@ -167,7 +168,7 @@ export default function Layout({ children, fullBleed = false }: { children: Reac
   const { notifications, unreadCount, markRead, markAllRead, removeNotification, loadMore, hasMore, loading } = useNotifications();
   const navigate = useNavigate();
   const lockdown = useLockdownActive(); // đang thi ở chế độ Lockdown → ẩn sidebar và navbar
-  const { locked: contestAccessLocked } = useRegisteredContestLock();
+  const { locked: contestAccessLocked, activeSupervisedContest } = useRegisteredContestLock();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -178,6 +179,83 @@ export default function Layout({ children, fullBleed = false }: { children: Reac
   const [avatarOpen, setAvatarOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
+  const globalCheatReportRef = useRef(0);
+  const finalViolationToastShownRef = useRef(false);
+  const finalViolationContestRef = useRef<string | null>(null);
+
+  // Giám sát suốt phiên ứng dụng khi sinh viên tham gia kỳ thi ở chế độ giám sát.
+  // ProblemSolve vẫn giữ listener riêng của nó khi đang ở trang làm bài để ghi
+  // nhận cả bài đang làm; Layout tiếp quản khi người dùng điều hướng sang trang khác.
+  useEffect(() => {
+    if (user?.role !== 'student' || !activeSupervisedContest) return;
+    if (finalViolationContestRef.current !== activeSupervisedContest.id) {
+      finalViolationContestRef.current = activeSupervisedContest.id;
+      finalViolationToastShownRef.current = false;
+    }
+
+    const contestProblemRoute = new RegExp(
+      `^/student/contest/${activeSupervisedContest.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/problem/[^/]+/?$`,
+    );
+    if (contestProblemRoute.test(location.pathname)) return;
+
+    const reportAway = async (reason: 'TAB_HIDDEN' | 'WINDOW_BLUR') => {
+      const now = Date.now();
+      if (now - globalCheatReportRef.current < 4000) return;
+      globalCheatReportRef.current = now;
+
+      try {
+        const res = await apiFetch<{
+          cheat_warnings: number;
+          is_disqualified: boolean;
+          max_warnings?: number;
+        }>(`/api/v1/contests/${activeSupervisedContest.id}/anti-cheat/warning`, {
+          method: 'POST',
+          body: JSON.stringify({ reason }),
+        });
+
+        const max = res.max_warnings ?? activeSupervisedContest.maxCheatWarnings;
+        if (res.is_disqualified) {
+          if (!finalViolationToastShownRef.current) {
+            finalViolationToastShownRef.current = true;
+            notifyGlobalToast(
+              t('problemSolve.disqualifiedToast', { max }),
+              'error',
+            );
+          }
+        } else {
+          finalViolationToastShownRef.current = false;
+          notifyGlobalToast(
+            t('problemSolve.cheatWarningToast', {
+              reason: reason === 'TAB_HIDDEN'
+                ? t('problemSolve.cheatReasonTabSwitch')
+                : t('problemSolve.cheatReasonBlur'),
+              count: res.cheat_warnings,
+              max,
+            }),
+            'error',
+          );
+        }
+      } catch (error) {
+        console.error('Không thể ghi nhận vi phạm giám sát ngoài trang làm bài:', error);
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        void reportAway('TAB_HIDDEN');
+      }
+    };
+    const handleBlur = () => {
+      void reportAway('WINDOW_BLUR');
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('blur', handleBlur);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('blur', handleBlur);
+    };
+  }, [activeSupervisedContest, location.pathname, t, user?.role]);
 
   /* ⌘K opens global search */
   useEffect(() => {

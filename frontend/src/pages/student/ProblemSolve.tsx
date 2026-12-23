@@ -1540,6 +1540,7 @@ export default function ProblemSolve() {
     if (!contestId || user?.role !== 'student' || isDisqualified || !contestModeReady) return;
 
     const reportCheat = async (reason: string, code: ViolationCode = 'OTHER') => {
+      if (isDisqualified) return;
       const currentTime = Date.now();
       if (currentTime - lastCheatReportTime.current < 4000) return;
       lastCheatReportTime.current = currentTime;
@@ -3366,22 +3367,22 @@ export default function ProblemSolve() {
 
       {/* ============ DISQUALIFIED FULLSCREEN OVERLAY ============ */}
       {isDisqualified && hasDocument && createPortal((
-        <div className="fixed inset-0 z-9999 bg-(--ws-danger)/95 backdrop-blur-md flex flex-col items-center justify-center p-8 text-center text-(--ws-on-accent) select-none">
-          <div className="w-20 h-20 rounded-full bg-(--ws-danger) border-2 border-(--ws-danger) flex items-center justify-center text-4xl mb-6 shadow-2xl animate-pulse">
+        <div className="fixed inset-0 z-9999 bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-8 text-center text-white select-none">
+          <div className="w-20 h-20 rounded-full flex items-center justify-center text-4xl mb-6 text-white animate-pulse">
             <Ban size={36} className="inline-block align-[-2px]" aria-hidden="true" />
           </div>
-          <h1 className="text-3xl font-extrabold mb-3 text-(--ws-on-accent)">
+          <h1 className="text-3xl font-extrabold mb-3 text-white">
             BÀI THI CỦA BẠN ĐÃ BỊ HỦY BỎ
           </h1>
-          <p className="text-sm text-(--ws-on-accent) max-w-lg mb-6 leading-relaxed">
-            Hệ thống giám sát ghi nhận bạn đã vi phạm quy chế thi cử quá {maxWarnings} lần (rời khỏi màn hình làm bài thi). Quyền nộp bài đã bị vô hiệu hóa.
+          <p className="text-sm text-white/90 max-w-lg mb-6 leading-relaxed">
+            Hệ thống giám sát ghi nhận bạn đã vi phạm quy chế thi (rời khỏi màn hình làm bài thi). Quyền nộp bài đã bị vô hiệu hóa.
           </p>
-          <div className="bg-(--ws-danger)/60 border border-(--ws-danger)/80 rounded-xl px-6 py-3 text-xs font-mono text-(--ws-on-accent) mb-8">
+          <div className="px-6 py-3 text-xs font-mono text-white mb-8">
             Số lần vi phạm: {cheatWarnings}/{maxWarnings} • Trạng thái: DISQUALIFIED
           </div>
           <button
             onClick={() => navigate('/student/contest')}
-            className="px-6 py-3 bg-(--ws-panel) text-(--ws-danger) font-bold rounded-xl shadow-lg hover:bg-(--ws-danger-soft) transition-colors"
+            className="relative z-10 px-6 py-3 bg-(--ws-panel) text-(--ws-danger) font-bold rounded-xl shadow-lg hover:bg-(--ws-panel2) transition-colors"
           >
             Quay về trang Kỳ thi
           </button>

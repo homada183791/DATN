@@ -39,6 +39,7 @@ interface StudentTile {
   student_id: string;
   username: string;
   full_name: string | null;
+  student_code: string | null;
   cheat_warnings: number;
   is_disqualified: boolean;
   state: LiveState;
@@ -156,10 +157,11 @@ export default function ContestMonitor({
     setTiles(next);
   }, []);
 
-  const blank = (id: string, username: string, full_name: string | null = null): StudentTile => ({
+  const blank = (id: string, username: string, full_name: string | null = null, student_code: string | null = null): StudentTile => ({
     student_id: id,
     username,
     full_name,
+    student_code,
     cheat_warnings: 0,
     is_disqualified: false,
     state: 'unknown',
@@ -190,11 +192,12 @@ export default function ContestMonitor({
         {
           const next = new Map(tilesRef.current);
           for (const s of sessions.sessions as ContestSessionDto[]) {
-            const old = next.get(s.student_id) ?? blank(s.student_id, s.username, s.full_name ?? null);
+            const old = next.get(s.student_id) ?? blank(s.student_id, s.username, s.full_name ?? null, s.student_code ?? null);
             next.set(s.student_id, {
               ...old,
               username: s.username,
               full_name: s.full_name ?? old.full_name,
+              student_code: s.student_code ?? old.student_code,
               cheat_warnings: s.cheat_warnings,
               is_disqualified: s.is_disqualified,
               last_violation: s.last_violation
@@ -536,7 +539,7 @@ export default function ContestMonitor({
                         } ${flashing ? 'jh-monitor-flash' : ''}`}
                       >
                         <div className="text-sm font-semibold truncate" title={s.full_name || s.username}>{s.full_name || s.username}</div>
-                        <div className="text-[11.5px] text-(--ws-muted) truncate">@{s.username}</div>
+                        <div className="text-[11.5px] text-(--ws-muted) truncate">{s.student_code ?? '—'}</div>
                         <div className="mt-2">
                           <StatePill state={st} since={s.since} now={now} t={t} />
                         </div>

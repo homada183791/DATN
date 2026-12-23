@@ -247,6 +247,7 @@ export interface ContestSessionDto {
   student_id: string;
   username: string;
   full_name?: string | null;
+  student_code?: string | null;
   email: string;
   cheat_warnings: number;
   is_disqualified: boolean;

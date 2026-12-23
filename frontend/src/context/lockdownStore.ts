@@ -47,5 +47,12 @@ export function useRegisteredContestLock() {
     return Number.isFinite(start) && Number.isFinite(end) && now >= start && now <= end;
   });
 
-  return { locked, isLoading };
+  const activeSupervisedContest = data.find((contest) => {
+    if (!contest.isRegistered || contest.lockdownEnabled) return false;
+    const start = Date.parse(contest.startTime);
+    const end = Date.parse(contest.endTime);
+    return Number.isFinite(start) && Number.isFinite(end) && now >= start && now <= end;
+  });
+
+  return { locked, isLoading, activeSupervisedContest };
 }

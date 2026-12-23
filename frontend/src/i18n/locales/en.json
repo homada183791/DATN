@@ -1150,7 +1150,7 @@
   "problemSolve": {
     "fallbackProblemTitle": "Assignment",
     "restoredCodeToast": "Loaded the source of attempt #{{id}} into the editor!",
-    "disqualifiedToast": "YOU HAVE BEEN DISQUALIFIED for violating exam rules more than {{max}} times!",
+    "disqualifiedToast": "YOU HAVE BEEN DISQUALIFIED for violating exam rules!",
     "cheatWarningToast": "CHEATING WARNING: {{reason}}! Violation {{count}}/{{max}}. {{max}} violations will result in disqualification.",
     "countdownTitle": "Time remaining in the contest",
     "timeUpTitle": "Time is up",
