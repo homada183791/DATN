@@ -721,6 +721,7 @@
     "recentSubmissionsSubtitle": "Nhật ký nộp mã nguồn gần nhất của bạn",
     "loadingSubmissions": "Đang tải bài nộp...",
     "submissionsError": "Không thể tải dữ liệu bài nộp.",
+    "submissionsContestLocked": "Bài nộp bị khóa trong suốt thời gian kỳ thi.",
     "noSubmissions": "Chưa có bài nộp nào. Hãy thử giải một bài tập ngay hôm nay!",
     "nextUpTitle": "Việc cần làm tiếp",
     "nextUpProgress": "{{done}}/{{total}} bài",

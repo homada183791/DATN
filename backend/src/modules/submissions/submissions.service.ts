@@ -39,6 +39,24 @@ export class SubmissionsService {
   }
 
   async findAll(userId: string, userRole: Role, problemId?: string) {
+    if (userRole === Role.STUDENT) {
+      const activeContest = await this.prisma.contestSession.findFirst({
+        where: {
+          student_id: userId,
+          contest: {
+            start_time: { lte: new Date() },
+            end_time: { gte: new Date() },
+          },
+        },
+        select: { id: true },
+      });
+      if (activeContest) {
+        throw new ForbiddenException(
+          'Không thể xem lịch sử bài nộp trong thời gian kỳ thi.',
+        );
+      }
+    }
+
     type SubmissionListRow = {
       id: string;
       problem_id: string;
@@ -114,6 +132,24 @@ export class SubmissionsService {
   }
 
   async findOne(id: string, userId: string, userRole: Role) {
+    if (userRole === Role.STUDENT) {
+      const activeContest = await this.prisma.contestSession.findFirst({
+        where: {
+          student_id: userId,
+          contest: {
+            start_time: { lte: new Date() },
+            end_time: { gte: new Date() },
+          },
+        },
+        select: { id: true },
+      });
+      if (activeContest) {
+        throw new ForbiddenException(
+          'Không thể xem lịch sử bài nộp trong thời gian kỳ thi.',
+        );
+      }
+    }
+
     const submission = await this.prisma.submission.findUnique({
       where: { id },
       include: {

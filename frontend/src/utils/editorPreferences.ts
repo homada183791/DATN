@@ -5,7 +5,7 @@ export interface EditorPreferences {
 }
 
 export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
-  editorTheme: 'auto',
+  editorTheme: 'vs-dark',
   fontSize: 14,
   tabSize: 4,
 };

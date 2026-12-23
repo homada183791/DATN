@@ -34,14 +34,17 @@ export class ProblemsController {
 
   // GET ALL: Mọi User đã login
   @Get()
-  findAll() {
-    return this.problemsService.findAll();
+  findAll(@Request() req: { user: { userId: string; role: Role } }) {
+    return this.problemsService.findAll(req.user.userId, req.user.role);
   }
 
   // GET ONE: Mọi User đã login
   @Get(':id')
-  findOne(@Param('id') id: string, @Request() req: { user: { role: Role } }) {
-    return this.problemsService.findOne(id, req.user.role);
+  findOne(
+    @Param('id') id: string,
+    @Request() req: { user: { userId: string; role: Role } },
+  ) {
+    return this.problemsService.findOne(id, req.user.userId, req.user.role);
   }
 
   // PUT: Chỉ INSTRUCTOR

@@ -721,6 +721,7 @@
     "recentSubmissionsSubtitle": "Your latest code submission history",
     "loadingSubmissions": "Loading submissions...",
     "submissionsError": "Could not load submission data.",
+    "submissionsContestLocked": "Submissions are locked throughout the contest.",
     "noSubmissions": "No submissions yet. Try solving a problem today!",
     "nextUpTitle": "Up next",
     "nextUpProgress": "{{done}}/{{total}} problems",

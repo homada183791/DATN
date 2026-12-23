@@ -1210,7 +1210,7 @@ export default function ProblemSolve() {
   const [wrap, setWrap] = useState(false);
   const [fontSize, setFontSize] = useState(14);
   const [tabSize, setTabSize] = useState(4);
-  const [editorTheme, setEditorTheme] = useState('auto');
+  const [editorTheme, setEditorTheme] = useState('vs-dark');
   const [intelli, setIntelli] = useState(true);
   const [saveState, setSaveState] = useState<'saved' | 'unsaved' | 'saving'>('saved');
 

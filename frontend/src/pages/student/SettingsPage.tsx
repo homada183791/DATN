@@ -49,7 +49,7 @@ export default function SettingsPage() {
   });
 
   const [preferences, setPreferences] = useState({
-    editorTheme: 'auto',
+    editorTheme: 'vs-dark',
     fontSize: '14',
     tabSize: '4',
   });

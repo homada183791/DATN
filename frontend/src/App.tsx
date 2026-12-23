@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -28,6 +29,8 @@ import InstructorContest from './pages/instructor/Contest';
 import InstructorStudent from './pages/instructor/Student';
 import CalendarPage from './pages/calendar/CalendarPage';
 import NotFoundPage from './pages/NotFound';
+import { useRegisteredContestLock } from './context/lockdownStore';
+import { notifyGlobalToast } from './context/ToastContext';
 
 function ProblemRedirect() {
   const { id } = useParams();
@@ -40,6 +43,27 @@ function ProblemsRedirect() {
   const { user } = useAuth();
   const target = user?.role === 'instructor' ? '/instructor/problems' : '/student/problems';
   return <Navigate to={target} replace />;
+}
+
+function StudentContestRestrictedRoute({ children }: { children: React.ReactNode }) {
+  const { locked, isLoading } = useRegisteredContestLock();
+
+  useEffect(() => {
+    if (locked) {
+      notifyGlobalToast('Kho bài tập và Bài nộp bị khóa trong suốt thời gian kỳ thi.', 'error');
+    }
+  }, [locked]);
+
+  if (isLoading) {
+    return (
+      <div className="h-screen flex items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-4 border-(--ws-border) border-t-(--ws-accent) animate-spin" />
+      </div>
+    );
+  }
+
+  if (locked) return <Navigate to="/student/contest" replace />;
+  return <>{children}</>;
 }
 
 export default function App() {
@@ -71,14 +95,13 @@ export default function App() {
           {/* Kỳ thi → Làm bài thi (mang theo contestId để kiểm tra thời gian, quyền và chống gian lận) */}
           <Route path="/student/contest/:contestId/problem/:problemId" element={<ProtectedRoute allowedRole="student"><Layout fullBleed><ProblemSolve /></Layout></ProtectedRoute>} />
 
-          {/* Route cũ /student/problem/:id — giữ backward compat */}
-          <Route path="/student/problem/:id" element={<ProtectedRoute allowedRole="student"><Layout fullBleed><ProblemSolve /></Layout></ProtectedRoute>} />
-          <Route path="/student/problems" element={<ProtectedRoute allowedRole="student"><Layout><ProblemList /></Layout></ProtectedRoute>} />
+          <Route path="/student/problems" element={<ProtectedRoute allowedRole="student"><Layout><StudentContestRestrictedRoute><ProblemList /></StudentContestRestrictedRoute></Layout></ProtectedRoute>} />
+          <Route path="/student/problem/:id" element={<ProtectedRoute allowedRole="student"><Layout fullBleed><StudentContestRestrictedRoute><ProblemSolve /></StudentContestRestrictedRoute></Layout></ProtectedRoute>} />
 
           <Route path="/student/contest" element={<ProtectedRoute allowedRole="student"><Layout><Contest /></Layout></ProtectedRoute>} />
           <Route path="/student/calendar" element={<ProtectedRoute allowedRole="student"><Layout><CalendarPage userRole="student" /></Layout></ProtectedRoute>} />
-          <Route path="/student/submission" element={<ProtectedRoute allowedRole="student"><Layout><Submission /></Layout></ProtectedRoute>} />
-          <Route path="/student/submissions" element={<ProtectedRoute allowedRole="student"><Layout><Submission /></Layout></ProtectedRoute>} />
+          <Route path="/student/submission" element={<ProtectedRoute allowedRole="student"><Layout><StudentContestRestrictedRoute><Submission /></StudentContestRestrictedRoute></Layout></ProtectedRoute>} />
+          <Route path="/student/submissions" element={<ProtectedRoute allowedRole="student"><Layout><StudentContestRestrictedRoute><Submission /></StudentContestRestrictedRoute></Layout></ProtectedRoute>} />
           <Route path="/student/profile" element={<ProtectedRoute allowedRole="student"><Layout><PersonalPage /></Layout></ProtectedRoute>} />
           <Route path="/student/settings" element={<ProtectedRoute allowedRole="student"><Layout><SettingsPage /></Layout></ProtectedRoute>} />
 

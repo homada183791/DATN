@@ -12,6 +12,8 @@ import UpcomingContestCountdown from '../../components/UpcomingContestCountdown'
 import TopRatedLeaderboard from '../../components/TopRatedLeaderboard';
 import SubmissionDetailModal from '../../components/SubmissionDetailModal';
 import { formatLanguageName } from '../../config/languages';
+import { useRegisteredContestLock } from '../../context/lockdownStore';
+import { notifyGlobalToast } from '../../context/ToastContext';
 
 /** Nhãn kết quả chấm dùng token .verdict-* (khác nhau cả về độ sáng, không chỉ màu). */
 const VERDICT_CLASS: Record<string, string> = {
@@ -41,6 +43,7 @@ export default function StudentDashboard() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { data: contests, isLoading: contestsLoading, error: contestsError } = useContestsQuery();
+  const { locked: contestAccessLocked } = useRegisteredContestLock();
   const { data: submissions, isLoading: submissionsLoading, error: submissionsError } = useSubmissionsQuery();
   const { data: homeworks } = useHomeworksQuery();
   const [selectedSubmission, setSelectedSubmission] = useState<string | null>(null);
@@ -329,7 +332,16 @@ export default function StudentDashboard() {
                 <p className="text-[11px] text-(--ws-muted)">{t('studentDashboard.recentSubmissionsSubtitle')}</p>
               </div>
             </div>
-            <Link to="/student/submissions" className="text-[13px] font-semibold text-(--ws-accent) hover:underline">
+            <Link
+              to="/student/submissions"
+              onClick={(event) => {
+                if (contestAccessLocked) {
+                  event.preventDefault();
+                  notifyGlobalToast(t('studentDashboard.submissionsContestLocked'), 'error');
+                }
+              }}
+              className="text-[13px] font-semibold text-(--ws-accent) hover:underline"
+            >
               {t('studentDashboard.submissionHistory')}
             </Link>
           </div>
@@ -337,6 +349,10 @@ export default function StudentDashboard() {
             <div className="flex items-center justify-center py-8 text-sm text-(--ws-muted)">
               <Loader2 size={16} className="mr-2 animate-spin" aria-hidden="true" /> {t('studentDashboard.loadingSubmissions')}
             </div>
+          ) : contestAccessLocked ? (
+            <p className="px-5 py-8 text-center text-sm text-(--ws-muted)">
+              {t('studentDashboard.submissionsContestLocked')}
+            </p>
           ) : submissionsError ? (
             <p className="px-5 py-8 text-center text-sm text-(--ws-muted)">{t('studentDashboard.submissionsError')}</p>
           ) : recentSubmissions.length === 0 ? (

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateProblemDto } from './dto/create-problem.dto';
 import { UpdateProblemDto } from './dto/update-problem.dto';
@@ -22,7 +22,25 @@ export class ProblemsService {
     });
   }
 
-  async findAll() {
+  async findAll(userId: string, userRole: Role) {
+    if (userRole === Role.STUDENT) {
+      const activeContest = await this.prisma.contestSession.findFirst({
+        where: {
+          student_id: userId,
+          contest: {
+            start_time: { lte: new Date() },
+            end_time: { gte: new Date() },
+          },
+        },
+        select: { id: true },
+      });
+      if (activeContest) {
+        throw new ForbiddenException(
+          'Không thể xem kho bài tập trong thời gian kỳ thi.',
+        );
+      }
+    }
+
     return this.prisma.problem.findMany({
       where: { in_bank: true },
       select: {
@@ -42,7 +60,38 @@ export class ProblemsService {
     });
   }
 
-  async findOne(id: string, userRole: Role) {
+  async findOne(id: string, userId: string, userRole: Role) {
+    if (userRole === Role.STUDENT) {
+      const activeContest = await this.prisma.contestSession.findFirst({
+        where: {
+          student_id: userId,
+          contest: {
+            start_time: { lte: new Date() },
+            end_time: { gte: new Date() },
+            problems: { some: { problem_id: id } },
+          },
+        },
+        select: { id: true },
+      });
+      if (!activeContest) {
+        const anyActiveContest = await this.prisma.contestSession.findFirst({
+          where: {
+            student_id: userId,
+            contest: {
+              start_time: { lte: new Date() },
+              end_time: { gte: new Date() },
+            },
+          },
+          select: { id: true },
+        });
+        if (anyActiveContest) {
+          throw new ForbiddenException(
+            'Không thể xem bài ngoài kỳ thi trong thời gian thi.',
+          );
+        }
+      }
+    }
+
     const problem = await this.prisma.problem.findUnique({
       where: { id },
       include: {

@@ -6,7 +6,8 @@ import { useTheme } from '../context/ThemeContext';
 import { useProblemsQuery } from '../api/problems';
 import { useClassesQuery } from '../api/classes';
 import { useNotifications } from '../context/NotificationContext';
-import { useLockdownActive } from '../context/lockdownStore';
+import { useLockdownActive, useRegisteredContestLock } from '../context/lockdownStore';
+import { notifyGlobalToast } from '../context/ToastContext';
 import CompleteProfileModal from './CompleteProfileModal';
 import {
   LayoutDashboard,
@@ -166,6 +167,7 @@ export default function Layout({ children, fullBleed = false }: { children: Reac
   const { notifications, unreadCount, markRead, markAllRead, removeNotification, loadMore, hasMore, loading } = useNotifications();
   const navigate = useNavigate();
   const lockdown = useLockdownActive(); // đang thi ở chế độ Lockdown → ẩn sidebar và navbar
+  const { locked: contestAccessLocked } = useRegisteredContestLock();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -278,7 +280,22 @@ export default function Layout({ children, fullBleed = false }: { children: Reac
               <Link
                 key={item.path}
                 to={item.path}
-                onClick={() => setMobileSidebarOpen(false)}
+                onClick={(event) => {
+                  setMobileSidebarOpen(false);
+                  if (
+                    contestAccessLocked &&
+                    user?.role === 'student' &&
+                    (item.path === '/student/problems' || item.path === '/student/submission')
+                  ) {
+                    event.preventDefault();
+                    notifyGlobalToast(
+                      item.path === '/student/problems'
+                        ? 'Kho bài tập bị khóa trong suốt thời gian kỳ thi.'
+                        : 'Bài nộp bị khóa trong suốt thời gian kỳ thi.',
+                      'error',
+                    );
+                  }
+                }}
                 aria-current={isActive ? 'page' : undefined}
                 title={sidebarOpen ? undefined : item.label}
                 className={`flex items-center gap-3 px-3 min-h-11 rounded-lg transition-colors duration-150 group ${

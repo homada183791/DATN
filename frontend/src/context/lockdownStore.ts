@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useContestsQuery } from '../api/contests';
 
 /**
  * Trạng thái "đang ở chế độ Lockdown" dùng chung giữa màn hình làm bài thi và Layout.
@@ -22,4 +23,29 @@ function subscribe(listener: () => void) {
 
 export function useLockdownActive() {
   return useSyncExternalStore(subscribe, () => active, () => false);
+}
+
+export function useRegisteredContestLock() {
+  const { data = [], isLoading } = useContestsQuery();
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const boundaries = data
+      .flatMap((contest) => [Date.parse(contest.startTime), Date.parse(contest.endTime)])
+      .filter((timestamp) => Number.isFinite(timestamp) && timestamp > now);
+
+    if (boundaries.length === 0) return;
+    const delay = Math.min(Math.min(...boundaries) - now + 100, 2147483000);
+    const timer = window.setTimeout(() => setNow(Date.now()), delay);
+    return () => window.clearTimeout(timer);
+  }, [data, now]);
+
+  const locked = data.some((contest) => {
+    if (!contest.isRegistered) return false;
+    const start = Date.parse(contest.startTime);
+    const end = Date.parse(contest.endTime);
+    return Number.isFinite(start) && Number.isFinite(end) && now >= start && now <= end;
+  });
+
+  return { locked, isLoading };
 }
