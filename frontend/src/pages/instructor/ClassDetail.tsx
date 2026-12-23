@@ -1666,7 +1666,8 @@ export default function InstructorClassDetail() {
                   <thead>
                     <tr className="bg-(--ws-panel2)/60 border-b border-(--ws-border)">
                       <th className="py-3 px-3 font-bold text-(--ws-text) uppercase tracking-wider text-center w-14 min-w-14">STT</th>
-                      <th className="py-3 px-4 font-bold text-(--ws-text) uppercase tracking-wider min-w-[180px]">Sinh viên</th>
+                      <th className="py-3 px-4 font-bold text-(--ws-text) uppercase tracking-wider min-w-[110px]">MSSV</th>
+                      <th className="py-3 px-4 font-bold text-(--ws-text) uppercase tracking-wider min-w-[180px]">Họ và tên</th>
                       {resultsHwColumn.tasks.map((task) => (
                         <th
                           key={task.task_id}
@@ -1686,6 +1687,7 @@ export default function InstructorClassDetail() {
                       return (
                         <tr key={st.id}>
                           <td className="py-3 px-3 text-center text-(--ws-muted)">{index + 1}</td>
+                          <td className="py-3 px-4 font-mono text-(--ws-text)">{st.student_code || '—'}</td>
                           <td className="py-3 px-4 font-bold text-(--ws-text)">{gradebookStudentName(st)}</td>
                           {resultsHwColumn.tasks.map((task, ti) => {
                             const g = grades[ti];

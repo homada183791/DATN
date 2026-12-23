@@ -306,7 +306,11 @@ export default function InstructorContest() {
 
   // Danh sách kết quả: sắp theo tên thí sinh (A → Z)
   const sortedResults = resultsData
-    ? [...resultsData.results].sort((x, y) => x.username.localeCompare(y.username, 'vi', { sensitivity: 'base' }))
+    ? [...resultsData.results].sort((x, y) => {
+        const nameX = x.fullName?.trim() || x.username || x.email;
+        const nameY = y.fullName?.trim() || y.username || y.email;
+        return nameX.localeCompare(nameY, 'vi', { sensitivity: 'base' });
+      })
     : [];
   // Ghi chú: chỉ có ở chế độ giám sát (rời màn hình / chuyển tab)
   const resultNote = (r: ContestResultsDto['results'][number]) => {
@@ -327,14 +331,16 @@ export default function InstructorContest() {
     };
     const header = [
       t('instructorContest.resultsColNo'),
-      t('instructorContest.colUser'),
+      t('instructorContest.resultsColMssv'),
+      t('instructorContest.resultsColFullName'),
       ...resultsData.problems.map((p) => p.title),
       t('instructorContest.resultsColTotal'),
       t('instructorContest.resultsColNote'),
     ];
     const rows = sortedResults.map((r, index) => [
       index + 1,
-      r.username,
+      r.studentCode ?? '',
+      r.fullName?.trim() || r.username || r.email,
       ...resultsData.problems.map((p) => r.problems[p.id]?.score ?? 0),
       r.score,
       resultNote(r),
@@ -1076,7 +1082,8 @@ export default function InstructorContest() {
                     <thead>
                       <tr className="border-b border-(--ws-border) bg-(--ws-hover)">
                         <th className="text-left text-xs font-semibold text-(--ws-muted) py-2.5 px-3 uppercase tracking-wider">{t('instructorContest.resultsColNo')}</th>
-                        <th className="text-left text-xs font-semibold text-(--ws-muted) py-2.5 px-3 uppercase tracking-wider">{t('instructorContest.colUser')}</th>
+                        <th className="text-left text-xs font-semibold text-(--ws-muted) py-2.5 px-3 uppercase tracking-wider">{t('instructorContest.resultsColMssv')}</th>
+                        <th className="text-left text-xs font-semibold text-(--ws-muted) py-2.5 px-3 uppercase tracking-wider">{t('instructorContest.resultsColFullName')}</th>
                         {resultsData.problems.map((p) => (
                           <th key={p.id} className="text-center text-xs font-semibold text-(--ws-muted) py-2.5 px-3 tracking-wider min-w-44 whitespace-normal wrap-break-word">{p.title}</th>
                         ))}
@@ -1087,10 +1094,12 @@ export default function InstructorContest() {
                     <tbody>
                       {sortedResults.map((r, index) => {
                         const note = resultNote(r);
+                        const fullName = r.fullName?.trim() || r.username || r.email;
                         return (
                           <tr key={r.user_id} className="border-b border-(--ws-border) last:border-b-0 hover:bg-(--ws-hover)">
                             <td className="py-2.5 px-3 text-sm text-(--ws-muted)">{index + 1}</td>
-                            <td className="py-2.5 px-3 text-sm font-semibold text-(--ws-text)">{r.username}</td>
+                            <td className="py-2.5 px-3 text-sm font-mono text-(--ws-text)">{r.studentCode ?? '-'}</td>
+                            <td className="py-2.5 px-3 text-sm font-semibold text-(--ws-text)">{fullName}</td>
                             {resultsData.problems.map((p) => {
                               const cell = r.problems[p.id];
                               return (
@@ -1100,7 +1109,7 @@ export default function InstructorContest() {
                                     {cell?.latest_submission_id && (
                                       <button
                                         type="button"
-                                        onClick={() => setViewCode({ submissionId: cell.latest_submission_id as string, student: r.username, problem: p.title })}
+                                        onClick={() => setViewCode({ submissionId: cell.latest_submission_id as string, student: fullName, problem: p.title })}
                                         className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-(--ws-border) bg-(--ws-panel) text-[10px] font-semibold text-(--ws-muted) hover:text-(--ws-text) hover:bg-(--ws-hover) transition-colors whitespace-nowrap"
                                         title={t('instructorContest.viewSubmissionTitle')}
                                       >

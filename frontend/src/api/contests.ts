@@ -212,6 +212,8 @@ export interface ContestResultRowDto {
   rank: number;
   user_id: string;
   username: string;
+  fullName: string;
+  studentCode?: string | null;
   email: string;
   solved: number;
   penalty: number;

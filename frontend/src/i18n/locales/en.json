@@ -447,6 +447,8 @@
     "loadResultsFailed": "Could not load the contest results.",
     "attemptsShort": "{{count}} attempts",
     "resultsColNo": "No.",
+    "resultsColMssv": "Student ID",
+    "resultsColFullName": "Full name",
     "resultsColTotal": "Total score",
     "viewSubmission": "View code",
     "viewSubmissionTitle": "View latest submission code",

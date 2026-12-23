@@ -447,6 +447,8 @@
     "loadResultsFailed": "Không tải được kết quả thi.",
     "attemptsShort": "{{count}} lần nộp",
     "resultsColNo": "STT",
+    "resultsColMssv": "MSSV",
+    "resultsColFullName": "Họ và tên",
     "resultsColTotal": "Tổng điểm",
     "viewSubmission": "Xem bài nộp",
     "viewSubmissionTitle": "Xem mã nguồn lần nộp gần nhất",
