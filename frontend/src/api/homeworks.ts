@@ -26,6 +26,7 @@ export interface HomeworkDto {
   class?: {
     id: string;
     name: string;
+    subject?: string | null;
     invite_code: string;
     students?: Array<{ student_id: string }>;
   };

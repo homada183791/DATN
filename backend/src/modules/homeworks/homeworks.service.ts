@@ -96,7 +96,7 @@ export class HomeworksService {
       where,
       include: {
         class: {
-          select: { id: true, name: true, invite_code: true, students: true },
+          select: { id: true, name: true, subject: true, invite_code: true, students: true },
         },
       },
       orderBy: { deadline: 'asc' },
@@ -128,7 +128,7 @@ export class HomeworksService {
     const homeworks = await this.prisma.homework.findMany({
       where: { class_id: classId },
       include: {
-        class: { select: { id: true, name: true, invite_code: true } },
+        class: { select: { id: true, name: true, subject: true, invite_code: true } },
       },
       orderBy: { deadline: 'asc' },
     });
@@ -165,7 +165,7 @@ export class HomeworksService {
       where: { id: homeworkId, class_id: classId },
       include: {
         class: {
-          select: { id: true, name: true, invite_code: true, students: true },
+          select: { id: true, name: true, subject: true, invite_code: true, students: true },
         },
       },
     });
@@ -187,6 +187,7 @@ export class HomeworksService {
           select: {
             id: true,
             name: true,
+            subject: true,
             students: { select: { student_id: true } },
           },
         },

@@ -94,7 +94,16 @@ export default function StudentDashboard() {
       nextTask?.problem_id
         ? `/student/class/${hw.class_id}/homework/${hw.id}/problem/${nextTask.problem_id}`
         : `/student/class/${hw.class_id}/homework/${hw.id}`;
-    return { hw, total, done, timeLeft, link, className: hw.class?.name };
+    return {
+      hw,
+      total,
+      done,
+      timeLeft,
+      link,
+      classLabel: hw.class?.subject
+        ? `${hw.class.subject} - ${hw.class.name}`
+        : hw.class?.name,
+    };
   }, [homeworks, solvedProblemIds, now, t]);
 
   if (contestsError instanceof ApiError) {
@@ -171,7 +180,7 @@ export default function StudentDashboard() {
               </p>
               <h2 className="text-[22px] font-bold mb-1.5">{nextHomework.hw.title}</h2>
               <p className="text-sm opacity-80 mb-4">
-                {nextHomework.className ? `${nextHomework.className} · ` : ''}
+                {nextHomework.classLabel ? `${nextHomework.classLabel} · ` : ''}
                 {t('studentDashboard.dueAt', { date: formatVNFull(nextHomework.hw.deadline) })}
               </p>
               <div className="flex items-center gap-3 max-w-[420px]">
@@ -271,6 +280,11 @@ export default function StudentDashboard() {
                     className="group flex items-center justify-between gap-3 rounded-xl border border-(--ws-border-soft) bg-(--ws-panel2)/50 px-3.5 py-3 transition-colors hover:border-(--ws-accent)/40 hover:bg-(--ws-hover)"
                   >
                     <div className="min-w-0 flex-1">
+                      {contest.classLabel && (
+                        <span className="block text-sm font-semibold text-(--ws-muted) mb-1 whitespace-normal wrap-break-word">
+                          {contest.classLabel}
+                        </span>
+                      )}
                       <span className="block text-sm font-semibold whitespace-normal wrap-break-word group-hover:text-(--ws-accent)">{contest.title}</span>
                       <div className="flex flex-col gap-1 text-xs text-(--ws-muted) mt-1">
                         <span className="flex items-start gap-1.5">
