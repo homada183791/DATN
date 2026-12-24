@@ -939,6 +939,9 @@ const MIN_BOTTOM_PANEL_HEIGHT = 44;
 const DEFAULT_BOTTOM_PANEL_HEIGHT = 256;
 const COLLAPSED_BOTTOM_PANEL_HEIGHT = 48;
 const BOTTOM_RESIZE_HANDLE_HEIGHT = 6;
+const DEFAULT_SPLIT_WIDTH = 50;
+const MIN_SPLIT_WIDTH = 25;
+const MAX_SPLIT_WIDTH = 75;
 
 /* ---------------- bảng lỗi kiểu "Problems" của VS Code ---------------- */
 
@@ -1201,6 +1204,13 @@ export default function ProblemSolve() {
   const [showGuide, setShowGuide] = useState(false);
   const [uploadPreview, setUploadPreview] = useState<{ fileName: string; content: string } | null>(null);
   const hasDocument = typeof document !== 'undefined';
+  const [splitWidth, setSplitWidth] = useState(() => {
+    const stored = Number(localStorage.getItem('jh-split-width'));
+    return Number.isFinite(stored) && stored >= MIN_SPLIT_WIDTH && stored <= MAX_SPLIT_WIDTH
+      ? stored
+      : DEFAULT_SPLIT_WIDTH;
+  });
+  const splitContainerRef = useRef<HTMLDivElement>(null);
 
   /* editor state */
   const lang = (currentLangConfig.monacoLang || 'cpp') as Lang;
@@ -1210,7 +1220,9 @@ export default function ProblemSolve() {
   const [wrap, setWrap] = useState(false);
   const [fontSize, setFontSize] = useState(14);
   const [tabSize, setTabSize] = useState(4);
-  const [editorTheme, setEditorTheme] = useState('vs-dark');
+  const [editorTheme, setEditorTheme] = useState(() =>
+    readStoredEditorPreferences(user?.preferences as Record<string, unknown> | undefined).editorTheme
+  );
   const [intelli, setIntelli] = useState(true);
   const [saveState, setSaveState] = useState<'saved' | 'unsaved' | 'saving'>('saved');
 
@@ -1267,6 +1279,52 @@ export default function ProblemSolve() {
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('mouseup', onMouseUp);
   }, [bottomHeight]);
+
+  const startSplitResize = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (layout !== 'split') return;
+    e.preventDefault();
+    const container = splitContainerRef.current;
+    if (!container) return;
+
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const updateWidth = (clientX: number) => {
+      const rect = container.getBoundingClientRect();
+      const nextWidth = ((clientX - rect.left) / rect.width) * 100;
+      setSplitWidth(Math.min(MAX_SPLIT_WIDTH, Math.max(MIN_SPLIT_WIDTH, nextWidth)));
+    };
+
+    updateWidth(e.clientX);
+
+    const onMouseMove = (event: MouseEvent) => updateWidth(event.clientX);
+    const stopResize = () => {
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', stopResize);
+      setSplitWidth((width) => {
+        localStorage.setItem('jh-split-width', String(width));
+        return width;
+      });
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', stopResize);
+  }, [layout]);
+
+  const resizeSplitWithKeyboard = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    setSplitWidth((width) => {
+      const nextWidth = Math.min(
+        MAX_SPLIT_WIDTH,
+        Math.max(MIN_SPLIT_WIDTH, width + (event.key === 'ArrowLeft' ? -2 : 2))
+      );
+      localStorage.setItem('jh-split-width', String(nextWidth));
+      return nextWidth;
+    });
+  }, []);
 
   useEffect(() => () => {
     stopResizeRef.current?.();
@@ -2273,16 +2331,17 @@ export default function ProblemSolve() {
         </div>
 
         {/* ============ SPLIT BODY ============ */}
-        <div className="flex-1 flex min-h-0">
+        <div ref={splitContainerRef} className="flex-1 flex min-h-0">
           <div className="flex-1 flex min-h-0 min-w-0">
             {/* ---- statement / submissions pane ---- */}
             {(layout !== 'editor') && (
               <section
                 className={`flex flex-col min-h-0 bg-(--ws-bg) ${
                   layout === 'split'
-                    ? `${mobilePane === 'statement' ? 'flex' : 'hidden'} md:flex md:w-1/2 border-r border-(--ws-border)`
+                    ? `${mobilePane === 'statement' ? 'flex' : 'hidden'} md:flex md:w-(--split-width)`
                     : 'w-full flex'
                 }`}
+                style={layout === 'split' ? { '--split-width': `${splitWidth}%` } as React.CSSProperties : undefined}
               >
                 {/* Left Pane Navigation Tabs */}
                 <div className="flex items-stretch gap-1 px-4 min-h-[52px] border-b border-(--ws-border) bg-(--ws-panel) shrink-0 overflow-x-auto">
@@ -2830,12 +2889,30 @@ export default function ProblemSolve() {
               </section>
             )}
 
+            {layout === 'split' && (
+              <div
+                onMouseDown={startSplitResize}
+                onKeyDown={resizeSplitWithKeyboard}
+                className="hidden md:flex h-full w-1.5 shrink-0 cursor-col-resize items-center justify-center border-x border-(--ws-border) bg-(--ws-panel) transition-colors hover:bg-(--ws-accent-soft)"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={t('problemSolve.dragResizeLabel')}
+                aria-valuemin={MIN_SPLIT_WIDTH}
+                aria-valuemax={MAX_SPLIT_WIDTH}
+                aria-valuenow={Math.round(splitWidth)}
+                tabIndex={0}
+                title={t('problemSolve.dragResizeLabel')}
+              >
+                <div className="h-10 w-1 rounded-full bg-(--ws-border) transition-colors group-hover:bg-(--ws-accent)" />
+              </div>
+            )}
+
             {/* ---- editor pane ---- */}
             {(layout !== 'statement') && (
               <section
                 className={`@container min-w-0 bg-(--ws-editor) ${
                   layout === 'split'
-                    ? `${mobilePane === 'editor' ? 'flex' : 'hidden'} md:flex md:w-1/2 flex-col`
+                    ? `${mobilePane === 'editor' ? 'flex' : 'hidden'} md:flex flex-1 flex-col`
                     : 'flex w-full flex-col'
                 }`}
               >

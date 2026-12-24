@@ -38,7 +38,7 @@ export function parseEditorPreferences(
   };
 }
 
-/** Đọc cấu hình đã lưu (ưu tiên nguồn được truyền vào nếu có dữ liệu, sau đó đến localStorage). */
+/** Đọc cấu hình đã lưu. localStorage được ưu tiên để thay đổi vừa lưu có hiệu lực ngay; hồ sơ được dùng khi chưa có bản lưu cục bộ. */
 export function readStoredEditorPreferences(
   primary?: Record<string, unknown> | null,
 ): EditorPreferences {
@@ -49,8 +49,11 @@ export function readStoredEditorPreferences(
   } catch {
     stored = null;
   }
+  if (stored && Object.keys(stored).length > 0) {
+    return parseEditorPreferences(stored);
+  }
   const hasPrimary = primary && Object.keys(primary).length > 0;
-  return parseEditorPreferences(hasPrimary ? primary : stored);
+  return parseEditorPreferences(hasPrimary ? primary : null);
 }
 
 /** Lưu cấu hình vào localStorage và thông báo tới các editor đang mở. */

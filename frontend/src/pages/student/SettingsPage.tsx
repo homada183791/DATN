@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { apiFetch, ApiError } from '../../api/http';
-import { saveAndBroadcastEditorPreferences } from '../../utils/editorPreferences';
+import { readStoredEditorPreferences, saveAndBroadcastEditorPreferences } from '../../utils/editorPreferences';
 import {
   User as UserIcon,
   Lock,
@@ -48,10 +48,13 @@ export default function SettingsPage() {
     emailNotification: true,
   });
 
-  const [preferences, setPreferences] = useState({
-    editorTheme: 'vs-dark',
-    fontSize: '14',
-    tabSize: '4',
+  const [preferences, setPreferences] = useState(() => {
+    const stored = readStoredEditorPreferences(user?.preferences as Record<string, unknown> | undefined);
+    return {
+      editorTheme: stored.editorTheme,
+      fontSize: String(stored.fontSize),
+      tabSize: String(stored.tabSize),
+    };
   });
 
   // Tải thông tin mới nhất từ database khi mount
@@ -76,7 +79,12 @@ export default function SettingsPage() {
         }
 
         if (data.preferences) {
-          setPreferences((prev) => ({ ...prev, ...data.preferences }));
+          const stored = readStoredEditorPreferences(data.preferences);
+          setPreferences({
+            editorTheme: stored.editorTheme,
+            fontSize: String(stored.fontSize),
+            tabSize: String(stored.tabSize),
+          });
         }
       })
       .catch((err) => {
@@ -542,7 +550,11 @@ export default function SettingsPage() {
                     <label className="block text-sm font-medium text-(--ws-text) mb-1.5">{t('settings.editorThemeLabel')}</label>
                     <select
                       value={preferences.editorTheme}
-                      onChange={(e) => setPreferences({ ...preferences, editorTheme: e.target.value })}
+                      onChange={(e) => {
+                        const next = { ...preferences, editorTheme: e.target.value };
+                        setPreferences(next);
+                        saveAndBroadcastEditorPreferences(next);
+                      }}
                       className="w-full px-4 py-2.5 bg-(--ws-panel2)/50 border border-(--ws-border) rounded-xl text-(--ws-text) focus:outline-none focus:ring-2 focus:ring-(--ws-accent)"
                     >
                       <option value="auto">{t('settings.themeSystemAuto', 'Theo giao diện hệ thống (Tự động)')}</option>
@@ -557,7 +569,11 @@ export default function SettingsPage() {
                       <label className="block text-sm font-medium text-(--ws-text) mb-1.5">{t('settings.fontSizeCodeLabel')}</label>
                       <select
                         value={preferences.fontSize}
-                        onChange={(e) => setPreferences({ ...preferences, fontSize: e.target.value })}
+                        onChange={(e) => {
+                          const next = { ...preferences, fontSize: e.target.value };
+                          setPreferences(next);
+                          saveAndBroadcastEditorPreferences(next);
+                        }}
                         className="w-full px-4 py-2.5 bg-(--ws-panel2)/50 border border-(--ws-border) rounded-xl text-(--ws-text) focus:outline-none focus:ring-2 focus:ring-(--ws-accent)"
                       >
                         <option value="12">12px</option>
@@ -570,7 +586,11 @@ export default function SettingsPage() {
                       <label className="block text-sm font-medium text-(--ws-text) mb-1.5">{t('settings.tabSpacingLabel')}</label>
                       <select
                         value={preferences.tabSize}
-                        onChange={(e) => setPreferences({ ...preferences, tabSize: e.target.value })}
+                        onChange={(e) => {
+                          const next = { ...preferences, tabSize: e.target.value };
+                          setPreferences(next);
+                          saveAndBroadcastEditorPreferences(next);
+                        }}
                         className="w-full px-4 py-2.5 bg-(--ws-panel2)/50 border border-(--ws-border) rounded-xl text-(--ws-text) focus:outline-none focus:ring-2 focus:ring-(--ws-accent)"
                       >
                         <option value="2">{t('settings.spacesOption', { count: 2 })}</option>
