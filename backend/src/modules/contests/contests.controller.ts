@@ -41,8 +41,11 @@ export class ContestsController {
     status: 403,
     description: 'Forbidden. Chỉ Admin mới có quyền.',
   })
-  create(@Body() createContestDto: CreateContestDto) {
-    return this.contestsService.create(createContestDto);
+  create(
+    @Request() req: { user: { userId: string } },
+    @Body() createContestDto: CreateContestDto,
+  ) {
+    return this.contestsService.create(createContestDto, req.user.userId);
   }
 
   @Get()

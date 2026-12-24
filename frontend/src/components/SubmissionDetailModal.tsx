@@ -8,7 +8,6 @@ import { useToast } from '../context/ToastContext';
 import {
   useSubmissionDetailQuery,
   gradeSubmission,
-  rejudgeSubmission,
 } from '../api/submissions';
 import { formatVNFull } from '../utils/dateTime';
 import { readStoredEditorPreferences, subscribeEditorPreferences } from '../utils/editorPreferences';
@@ -19,7 +18,6 @@ import {
   ExternalLink,
   Award,
   MessageSquare,
-  RotateCcw,
   CheckCircle2,
   XCircle,
   Clock,
@@ -44,7 +42,7 @@ interface SubmissionDetailModalProps {
   onClose: () => void;
   /** Tên hiển thị ở dòng "Người nộp" (mặc định: @username của bài nộp) */
   usernameOverride?: string;
-  /** Ẩn hai nút "Chấm lại" và "Đi đến bài tập" ở góc phải (dùng khi xem từ kết quả kỳ thi); biểu tượng mở đề cạnh tên bài vẫn giữ */
+  /** Ẩn action điều hướng đến đề bài khi modal được dùng ở ngữ cảnh không phù hợp */
   hideProblemActions?: boolean;
   /** Thang điểm hiển thị cho điểm giảng viên chấm (mặc định /10) */
   scoreMax?: number;
@@ -86,7 +84,6 @@ export default function SubmissionDetailModal({
   const [feedbackInput, setFeedbackInput] = useState<string>('');
   const [isGradingOpen, setIsGradingOpen] = useState(false);
   const [isSubmittingGrade, setIsSubmittingGrade] = useState(false);
-  const [isRejudging, setIsRejudging] = useState(false);
 
   const selectedSub = detailData
     ? {
@@ -103,6 +100,8 @@ export default function SubmissionDetailModal({
         executionTime: detailData.execution_time,
         memory: detailData.memory_used,
         code: detailData.source_code,
+        fullName: detailData.full_name?.trim() || null,
+        studentCode: detailData.student_code?.trim() || null,
       }
     : null;
 
@@ -157,20 +156,6 @@ export default function SubmissionDetailModal({
     }
   };
 
-  const handleRejudge = async () => {
-    try {
-      setIsRejudging(true);
-      await rejudgeSubmission(submissionId);
-      showToast(t('submission.rejudgeSentSuccess'), 'success');
-      queryClient.invalidateQueries({ queryKey: ['submissions'] });
-      queryClient.invalidateQueries({ queryKey: ['submission', submissionId] });
-    } catch (err: any) {
-      showToast(err.message || t('submission.rejudgeFailed'), 'error');
-    } finally {
-      setIsRejudging(false);
-    }
-  };
-
   // Điền sẵn điểm/nhận xét đã chấm mỗi khi dữ liệu bài nộp được tải/cập nhật
   const gradeKey = `${detailData?.id ?? ''}|${detailData?.instructor_score ?? ''}|${detailData?.instructor_feedback ?? ''}`;
   const [syncedKey, setSyncedKey] = useState('');
@@ -210,43 +195,35 @@ export default function SubmissionDetailModal({
                 <div>
                   <h3 className="font-serif font-bold text-lg text-(--ws-text) flex items-center gap-2">
                     {selectedSub.problemTitle}
-                    <button
-                      onClick={() => navigate(isInstructor ? `/instructor/problem/${selectedSub.problemId}` : `/student/problem/${selectedSub.problemId}`)}
-                      className="text-(--ws-muted) hover:text-(--ws-accent) transition-colors"
-                      title={t('submission.openStatementTooltip')}
-                    >
-                      <ExternalLink size={16} />
-                    </button>
                   </h3>
                   <p className="text-xs text-(--ws-muted)">
                     {isInstructor && (
                       <>
-                        {t('submission.submitterLabel')} <span className="font-semibold text-(--ws-text)">{usernameOverride ?? `@${selectedSub.username}`}</span>
+                        {t('submission.submitterLabel')}{' '}
+                        <span className="font-semibold text-(--ws-text)">
+                          {usernameOverride?.trim() ||
+                            [selectedSub.fullName || selectedSub.username, selectedSub.studentCode]
+                              .filter(Boolean)
+                              .join(' - ')}
+                        </span>
                       </>
                     )}
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                {isInstructor && !hideProblemActions && (
+                {!hideProblemActions && (
                   <button
-                    onClick={handleRejudge}
-                    disabled={isRejudging}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-(--ws-warn-soft) hover:bg-(--ws-warn-soft) border border-(--ws-warn)/35 text-(--ws-warn) rounded-lg text-xs font-semibold transition-all disabled:opacity-50"
-                    title={t('submission.rejudgeTooltip')}
-                  >
-                    <RotateCcw size={14} className={isRejudging ? 'animate-spin' : ''} />
-                    {isRejudging ? t('submission.rejudgingLabel') : t('submission.rejudgeBtn')}
-                  </button>
-                )}
-                {isInstructor && !hideProblemActions && (
-                  <button
-                    onClick={() => navigate(`/instructor/problem/${selectedSub.problemId}`)}
+                    onClick={() => navigate(
+                      isInstructor
+                        ? `/instructor/problem/${selectedSub.problemId}`
+                        : `/student/problem/${selectedSub.problemId}`,
+                    )}
                     className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-(--ws-accent) bg-(--ws-accent)/10 hover:bg-(--ws-accent)/20 rounded-lg transition-colors"
                     title={t('submission.goToProblem')}
                   >
                     <ExternalLink size={14} />
-                    {t('submission.goToProblem', 'Đến bài')}
+                    {t('submission.goToProblem', 'Đi đến bài tập')}
                   </button>
                 )}
                 <button aria-label={t('common.close')}

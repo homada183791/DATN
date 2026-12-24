@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useProblemsQuery } from '../api/problems';
 import { useClassesQuery } from '../api/classes';
+import { useHomeworksQuery } from '../api/homeworks';
 import { useNotifications } from '../context/NotificationContext';
 import { useLockdownActive, useRegisteredContestLock } from '../context/lockdownStore';
 import { notifyGlobalToast } from '../context/ToastContext';
@@ -88,6 +89,7 @@ function Breadcrumbs() {
   const pathSegments = location.pathname.split('/').filter(Boolean);
   const { data: classList = [] } = useClassesQuery();
   const { data: problemList = [] } = useProblemsQuery();
+  const { data: homeworkList = [] } = useHomeworksQuery();
 
   const labels: Record<string, string> = {
     student: t('breadcrumb.student'),
@@ -129,6 +131,10 @@ function Breadcrumbs() {
         const pr = problemList.find((x) => x.id === segment);
         if (pr) return pr.title;
       }
+      if (prev === 'homework') {
+        const hw = homeworkList.find((x) => x.id === segment);
+        if (hw) return hw.title;
+      }
       return t('breadcrumb.detail');
     }
     return segment;
@@ -140,6 +146,7 @@ function Breadcrumbs() {
         <Code2 size={16} />
       </Link>
       {pathSegments.map((segment, index) => (
+        pathSegments[0] === 'student' && segment === 'homework' ? null : (
         <span key={index} className="flex items-center">
           <ChevronRight size={14} className="mx-2 text-(--ws-faint)" />
           {index === pathSegments.length - 1 ? (
@@ -155,6 +162,7 @@ function Breadcrumbs() {
             );
           })()}
         </span>
+        )
       ))}
     </nav>
   );

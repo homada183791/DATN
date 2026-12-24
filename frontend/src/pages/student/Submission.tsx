@@ -65,7 +65,7 @@ export default function Submission() {
   const [searchQuery, setSearchQuery] = useState('');
   const [verdictFilter, setVerdictFilter] = useState<string>('all');
   const [languageFilter, setLanguageFilter] = useState<string>('all');
-  const [selectedSubmission, setSelectedSubmission] = useState<string | null>(null);
+  const [selectedSubmission, setSelectedSubmission] = useState<SubmissionRow | null>(null);
   const [showFilters, setShowFilters] = useState(false);
 
   const isInstructor = user?.role === 'instructor';
@@ -107,7 +107,7 @@ export default function Submission() {
 
   const languages = [...new Set(allSubmissions.map((s) => s.language))];
 
-  const handleOpenDetail = (sub: SubmissionRow) => setSelectedSubmission(sub.id);
+  const handleOpenDetail = (sub: SubmissionRow) => setSelectedSubmission(sub);
 
   if (isLoading) {
     return <div className="p-10 text-center text-sm text-(--ws-muted)">{t('submission.loading')}</div>;
@@ -151,7 +151,11 @@ export default function Submission() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t('submission.searchPlaceholder')}
+            placeholder={
+              isInstructor
+                ? t('submission.instructorSearchPlaceholder')
+                : t('submission.searchPlaceholder')
+            }
             className="w-full pl-10 pr-4 py-2.5 bg-(--ws-panel) border border-(--ws-border) rounded-xl text-(--ws-text) placeholder-(--ws-faint) focus:outline-none focus:ring-2 focus:ring-(--ws-accent)"
           />
         </div>
@@ -211,7 +215,14 @@ export default function Submission() {
 
       {/* Submission Detail Modal */}
       {selectedSubmission && (
-        <SubmissionDetailModal submissionId={selectedSubmission} onClose={() => setSelectedSubmission(null)} />
+        <SubmissionDetailModal
+          submissionId={selectedSubmission.id}
+          usernameOverride={[
+            selectedSubmission.fullName || selectedSubmission.username,
+            selectedSubmission.studentCode,
+          ].filter(Boolean).join(' - ')}
+          onClose={() => setSelectedSubmission(null)}
+        />
       )}
 
       {/* Submissions Table */}

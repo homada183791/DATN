@@ -594,7 +594,7 @@
   "submission": {
     "instructorTitle": "Quản lý bài nộp & Chấm điểm",
     "studentTitle": "Lịch sử nộp bài",
-    "instructorSubtitle": "Theo dõi, chấm điểm thủ công và chấm lại các bài nộp của học viên",
+    "instructorSubtitle": "Theo dõi, chấm điểm thủ công và chấm lại các bài nộp của sinh viên",
     "studentSubtitle": "Theo dõi kết quả biên dịch và nhận xét từ giảng viên",
     "gradeRangeError": "Điểm số phải là số hợp lệ từ 0 đến {{max}}.",
     "gradeValidationError": "Điểm số phải là số hợp lệ từ 0 đến 100 hoặc 0 đến 10.",
@@ -633,7 +633,8 @@
     "noTestDetailsMessage": "Chưa có chi tiết test case cho bài nộp này.",
     "instructorScoreColLabel": "Điểm GV chấm",
     "resultCount": "{{count}} kết quả",
-    "searchPlaceholder": "Tìm kiếm theo tên bài hoặc người dùng...",
+    "searchPlaceholder": "Tìm kiếm theo tên bài...",
+    "instructorSearchPlaceholder": "Tìm kiếm theo tên bài hoặc người dùng...",
     "colVerdict": "Kết quả",
     "colLanguage": "Ngôn ngữ",
     "goToProblem": "Đi đến bài tập",

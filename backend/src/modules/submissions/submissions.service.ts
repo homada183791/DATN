@@ -83,12 +83,124 @@ export class SubmissionsService {
       created_at: Date;
     };
 
-    const where: { user_id?: string; problem_id?: string } = {};
+    const where: {
+      user_id?: string;
+      problem_id?: string;
+      OR?: Array<{ contest_id: { in: string[] } } | { homework_id: { in: string[] } }>;
+    } = {};
     if (userRole !== Role.INSTRUCTOR) {
       where.user_id = userId;
     }
     if (problemId) {
       where.problem_id = problemId;
+    }
+
+    let instructorScope:
+      | {
+          managedClassIds: string[];
+          contestIds: Set<string>;
+          contestById: Map<string, { start_time: Date; end_time: Date; class_id: string | null }>;
+          homeworkIds: Set<string>;
+          homeworkById: Map<string, { created_at: Date; deadline: Date; class_id: string }>;
+          enrolledUserIds: Set<string>;
+          contestClassUserIds: Map<string, Set<string>>;
+        }
+      | null = null;
+
+    if (userRole === Role.INSTRUCTOR) {
+      const managedClasses = this.prisma.class
+        ? await this.prisma.class.findMany({
+            where: { admin_id: userId },
+            select: { id: true },
+          })
+        : [];
+      const managedClassIds = managedClasses.map((c: { id: string }) => c.id);
+
+      const contests = this.prisma.contest
+        ? await this.prisma.contest.findMany({
+            where: {
+              OR: [
+                { instructor_id: userId },
+                ...(managedClassIds.length > 0
+                  ? [{ class_id: { in: managedClassIds } }]
+                  : []),
+              ],
+            },
+            select: {
+              id: true,
+              start_time: true,
+              end_time: true,
+              class_id: true,
+            },
+          })
+        : [];
+
+      const homeworks = this.prisma.homework
+        ? await this.prisma.homework.findMany({
+            where: {
+              class_id: { in: managedClassIds },
+            },
+            select: {
+              id: true,
+              created_at: true,
+              deadline: true,
+              class_id: true,
+            },
+          })
+        : [];
+
+      const contestIds = contests.map((c: { id: string }) => c.id);
+      const homeworkIds = homeworks.map((h: { id: string }) => h.id);
+      if (contestIds.length > 0 || homeworkIds.length > 0) {
+        where.OR = [
+          ...(contestIds.length > 0 ? [{ contest_id: { in: contestIds } }] : []),
+          ...(homeworkIds.length > 0 ? [{ homework_id: { in: homeworkIds } }] : []),
+        ];
+      } else {
+        where.OR = [{ contest_id: { in: [] } }, { homework_id: { in: [] } }];
+      }
+
+      const contestClassIds = [
+        ...new Set(
+          contests
+            .map((c: { class_id: string | null }) => c.class_id)
+            .filter((classId: string | null): classId is string => !!classId),
+        ),
+      ];
+      const classScopeIds = [...new Set([...managedClassIds, ...contestClassIds])];
+      const classStudents = classScopeIds.length > 0 && this.prisma.classStudent
+        ? await this.prisma.classStudent.findMany({
+            where: { class_id: { in: classScopeIds } },
+            select: { class_id: true, student_id: true },
+          })
+        : [];
+      const contestClassUserIds = new Map<string, Set<string>>();
+      for (const enrollment of classStudents as Array<{ class_id: string; student_id: string }>) {
+        if (!contestClassUserIds.has(enrollment.class_id)) {
+          contestClassUserIds.set(enrollment.class_id, new Set<string>());
+        }
+        contestClassUserIds.get(enrollment.class_id)!.add(enrollment.student_id);
+      }
+
+      instructorScope = {
+        managedClassIds,
+        contestIds: new Set(contestIds),
+        contestById: new Map(
+          contests.map((c: { id: string; start_time: Date; end_time: Date; class_id: string | null }) => [
+            c.id,
+            { start_time: c.start_time, end_time: c.end_time, class_id: c.class_id },
+          ]),
+        ),
+        homeworkIds: new Set(homeworkIds),
+        homeworkById: new Map(
+          homeworks.map((h: { id: string; created_at: Date; deadline: Date; class_id: string }) => [
+            h.id,
+            { created_at: h.created_at, deadline: h.deadline, class_id: h.class_id },
+          ]),
+        ),
+        enrolledUserIds: new Set(classStudents.map((e: { student_id: string }) => e.student_id)),
+        contestClassUserIds,
+      };
     }
 
     const submissions = (await this.prisma.submission.findMany({
@@ -105,10 +217,64 @@ export class SubmissionsService {
             student_code: true,
           },
         },
+        contest: {
+          select: {
+            id: true,
+            start_time: true,
+            end_time: true,
+            class_id: true,
+          },
+        },
+        homework: {
+          select: {
+            id: true,
+            created_at: true,
+            deadline: true,
+            class_id: true,
+          },
+        },
       },
     })) as unknown as SubmissionListRow[];
 
-    return submissions.map((submission) => ({
+    const scopedSubmissions = instructorScope
+      ? submissions.filter((submission) => {
+          const row = submission as SubmissionListRow & {
+            contest_id?: string | null;
+            homework_id?: string | null;
+            contest?: { id: string; start_time: Date; end_time: Date; class_id: string | null };
+            homework?: { id: string; created_at: Date; deadline: Date; class_id: string };
+          };
+
+          if (row.contest_id) {
+            const contest = instructorScope.contestById.get(row.contest_id);
+            if (!contest) return false;
+            const submittedAt = row.created_at.getTime();
+            if (
+              submittedAt < contest.start_time.getTime() ||
+              submittedAt > contest.end_time.getTime()
+            ) return false;
+            if (contest.class_id) {
+              return instructorScope.contestClassUserIds.get(contest.class_id)?.has(row.user_id) ?? false;
+            }
+            return true;
+          }
+
+          if (row.homework_id) {
+            const homework = instructorScope.homeworkById.get(row.homework_id);
+            if (!homework) return false;
+            const submittedAt = row.created_at.getTime();
+            return (
+              submittedAt >= homework.created_at.getTime() &&
+              submittedAt <= homework.deadline.getTime() &&
+              instructorScope.enrolledUserIds.has(row.user_id)
+            );
+          }
+
+          return false;
+        })
+      : submissions;
+
+    return scopedSubmissions.map((submission) => ({
       id: submission.id,
       problem_id: submission.problem_id,
       problem_title: submission.problem.title,
@@ -171,7 +337,25 @@ export class SubmissionsService {
           },
         },
         user: {
-          select: { id: true, email: true, username: true, full_name: true },
+          select: { id: true, email: true, username: true, full_name: true, student_code: true },
+        },
+        contest: {
+          select: {
+            id: true,
+            start_time: true,
+            end_time: true,
+            class_id: true,
+            instructor_id: true,
+          },
+        },
+        homework: {
+          select: {
+            id: true,
+            created_at: true,
+            deadline: true,
+            class_id: true,
+            class: { select: { admin_id: true } },
+          },
         },
         test_results: {
           orderBy: { testcase_index: 'asc' },
@@ -189,6 +373,44 @@ export class SubmissionsService {
 
     if (!submission) {
       throw new NotFoundException('Không tìm thấy bài nộp.');
+    }
+
+    if (userRole === Role.INSTRUCTOR) {
+      if (submission.contest_id && submission.contest) {
+        const contest = submission.contest;
+        const submittedAt = submission.created_at.getTime();
+        if (
+          submittedAt < contest.start_time.getTime() ||
+          submittedAt > contest.end_time.getTime()
+        ) {
+          throw new ForbiddenException('Bài nộp nằm ngoài thời gian cuộc thi.');
+        }
+
+        let ownsContest = contest.instructor_id === userId;
+        if (!ownsContest && contest.class_id) {
+          const managedClass = await this.prisma.class.findUnique({
+            where: { id: contest.class_id },
+            select: { admin_id: true },
+          });
+          ownsContest = managedClass?.admin_id === userId;
+        }
+        if (!ownsContest) {
+          throw new ForbiddenException('Bài nộp không thuộc phạm vi giảng viên.');
+        }
+      } else if (submission.homework_id && submission.homework) {
+        const homework = submission.homework;
+        const submittedAt = submission.created_at.getTime();
+        const ownsHomework = homework.class.admin_id === userId;
+        if (
+          !ownsHomework ||
+          submittedAt < homework.created_at.getTime() ||
+          submittedAt > homework.deadline.getTime()
+        ) {
+          throw new ForbiddenException('Bài nộp không thuộc bài tập lớp còn hiệu lực.');
+        }
+      } else {
+        throw new ForbiddenException('Bài nộp tự do không thuộc phạm vi quản lý.');
+      }
     }
 
     if (userRole !== Role.INSTRUCTOR && submission.user_id !== userId) {
@@ -223,6 +445,8 @@ export class SubmissionsService {
       problem_difficulty: submission.problem.difficulty,
       user_id: submission.user_id,
       username: submission.user.username ?? submission.user.email.split('@')[0],
+      full_name: submission.user.full_name,
+      student_code: submission.user.student_code,
       email: submission.user.email,
       language: submission.language,
       language_version: submission.language_version,
@@ -403,6 +627,8 @@ export class SubmissionsService {
       data: {
         user_id: userId,
         problem_id: problem.id,
+        contest_id: contest_id ?? null,
+        homework_id: homework_id ?? null,
         language,
         language_version: createSubmissionDto.language_version || null,
         source_code,

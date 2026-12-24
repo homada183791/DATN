@@ -44,6 +44,7 @@ model User {
   activity_logs    UserActivityLog[]
   notifications    Notification[]
   ai_interactions  AiInteraction[]
+  created_contests Contest[] @relation("CreatedContests")
 
   @@map("users") // Đặt tên table trong DB là "users" thay vì "User"
 }
@@ -111,6 +112,8 @@ model Submission {
   id                  String           @id @default(uuid())
   user_id             String
   problem_id          String
+  contest_id          String?
+  homework_id         String?
   language            Language
   language_version    String?
   source_code         String           @db.Text
@@ -127,6 +130,8 @@ model Submission {
 
   user                    User                   @relation(fields: [user_id], references: [id], onDelete: Cascade)
   problem                 Problem                @relation(fields: [problem_id], references: [id], onDelete: Cascade)
+  contest                 Contest?               @relation(fields: [contest_id], references: [id], onDelete: SetNull)
+  homework                Homework?              @relation(fields: [homework_id], references: [id], onDelete: SetNull)
   test_results            SubmissionTestResult[]
   plagiarism_reports_as_1 PlagiarismReport[]     @relation("Submission1")
   plagiarism_reports_as_2 PlagiarismReport[]     @relation("Submission2")
@@ -159,6 +164,7 @@ model Contest {
   is_plagiarism_checked Boolean  @default(false)
   is_elo_calculated     Boolean  @default(false) // đã tự động cập nhật ELO sau khi kết thúc
   class_id              String?
+  instructor_id         String?
   max_cheat_warnings    Int      @default(3) // số lần được phép rời màn hình trước khi bị loại
   lockdown_enabled      Boolean  @default(false) // bật chế độ lockdown (toàn màn hình) khi thi
   lockdown_code         String? // mã giám thị để thoát lockdown sớm
@@ -166,6 +172,8 @@ model Contest {
   updated_at            DateTime @updatedAt
 
   problems           ContestProblem[]
+  submissions        Submission[]
+  instructor         User?              @relation("CreatedContests", fields: [instructor_id], references: [id], onDelete: SetNull)
   class              Class?             @relation(fields: [class_id], references: [id], onDelete: SetNull)
   contest_sessions   ContestSession[]
   contest_violations ContestViolation[]
@@ -231,6 +239,7 @@ model Homework {
   updated_at  DateTime @updatedAt
 
   class Class @relation(fields: [class_id], references: [id], onDelete: Cascade)
+  submissions Submission[]
 
   @@index([class_id])
   @@map("homeworks")

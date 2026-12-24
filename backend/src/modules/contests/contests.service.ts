@@ -60,7 +60,7 @@ export class ContestsService {
     private readonly eventsGateway: EventsGateway,
   ) {}
 
-  async create(createContestDto: CreateContestDto) {
+  async create(createContestDto: CreateContestDto, instructorId?: string) {
     return this.prisma.contest.create({
       data: {
         title: createContestDto.title,
@@ -69,6 +69,7 @@ export class ContestsService {
         end_time: new Date(createContestDto.end_time),
         is_private: createContestDto.is_private,
         class_id: createContestDto.class_id,
+        instructor_id: instructorId,
         max_cheat_warnings:
           createContestDto.max_cheat_warnings ?? DEFAULT_MAX_CHEAT_WARNINGS,
         lockdown_enabled: createContestDto.lockdown_enabled ?? false,

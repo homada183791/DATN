@@ -9,7 +9,6 @@ import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   BookOpen,
-  ChevronRight,
   Clock,
   Play,
   Lock,
@@ -94,42 +93,26 @@ export default function HomeworkDetail() {
 
   return (
     <div className="space-y-6 text-(--ws-text)">
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm text-(--ws-muted) flex-wrap">
-        <button onClick={() => navigate('/student/class')} className="hover:text-(--ws-accent) transition-colors">
-          {t('studentContest.classLabel')}
-        </button>
-        <ChevronRight size={14} />
-        <button onClick={() => navigate(`/student/class/${classId}`)} className="hover:text-(--ws-accent) transition-colors truncate max-w-[120px]">
-          {homework.class?.name ?? t('studentContest.classLabel')}
-        </button>
-        <ChevronRight size={14} />
-        <span className="text-(--ws-text) font-medium truncate max-w-[200px]">{homework.title}</span>
-      </div>
-
       {/* Homework header */}
       <div className="bg-(--ws-panel) border border-(--ws-border) rounded-2xl p-6 shadow-sm">
-        <div className="flex items-start justify-between gap-4 mb-4">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap mb-2">
-              <span className={`text-[10px] px-2.5 py-1 rounded-full border font-semibold ${dl.chipClass}`}>
+        <div className="flex flex-col gap-3 mb-4">
+          <button
+            onClick={() => navigate(`/student/class/${classId}`)}
+            className="self-start flex items-center gap-1.5 text-sm text-(--ws-muted) hover:text-(--ws-accent) transition-colors"
+          >
+            <ArrowLeft size={14} /> {t('studentContest.back')}
+          </button>
+          <div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-2xl font-bold font-serif text-(--ws-text)">{homework.title}</h1>
+              <span className={`shrink-0 text-[10px] px-2.5 py-1 rounded-full border font-semibold ${dl.chipClass}`}>
                 {dl.closed ? <Lock size={10} className="inline mr-1" /> : null}{dl.label}
               </span>
-              <span className="text-xs text-(--ws-muted) bg-(--ws-panel2) px-2 py-0.5 rounded-full border border-(--ws-border)">
-                {homework.class?.name}
-              </span>
             </div>
-            <h1 className="text-2xl font-bold font-serif text-(--ws-text)">{homework.title}</h1>
             {homework.description && (
               <p className="text-sm text-(--ws-text) mt-2 leading-relaxed">{homework.description}</p>
             )}
           </div>
-          <button
-            onClick={() => navigate(`/student/class/${classId}`)}
-            className="flex items-center gap-1.5 text-sm text-(--ws-muted) hover:text-(--ws-accent) transition-colors shrink-0"
-          >
-            <ArrowLeft size={14} /> {t('studentContest.back')}
-          </button>
         </div>
 
         {/* Stats row */}

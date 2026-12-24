@@ -451,12 +451,21 @@ export class ClassesService {
             where: {
               user_id: { in: studentIds },
               problem_id: { in: problemIds },
+              homework_id: { in: cls.homeworks.map((hw) => hw.id) },
+              OR: cls.homeworks.map((hw) => ({
+                homework_id: hw.id,
+                created_at: {
+                  gte: hw.created_at,
+                  lte: hw.deadline,
+                },
+              })),
             },
             orderBy: { created_at: 'desc' },
             select: {
               id: true,
               user_id: true,
               problem_id: true,
+              homework_id: true,
               status: true,
               score: true,
               instructor_score: true,
@@ -465,6 +474,13 @@ export class ClassesService {
             },
           })
         : [];
+
+    const homeworkWindows = new Map(
+      cls.homeworks.map((hw) => [
+        hw.id,
+        { createdAt: hw.created_at, deadline: hw.deadline },
+      ]),
+    );
 
     // Map sinh viên với kết quả từng bài tập
     const studentGrades = cls.students.map((entry) => {
@@ -475,9 +491,16 @@ export class ClassesService {
 
       const grades = allTaskProblems.map((task) => {
         totalAssignedScore += task.points;
+        const homeworkWindow = homeworkWindows.get(task.homework_id);
         const studentSubs = task.problem_id
           ? submissions.filter(
-              (s) => s.user_id === st.id && s.problem_id === task.problem_id,
+              (s) =>
+                s.user_id === st.id &&
+                s.problem_id === task.problem_id &&
+                s.homework_id === task.homework_id &&
+                !!homeworkWindow &&
+                s.created_at >= homeworkWindow.createdAt &&
+                s.created_at <= homeworkWindow.deadline,
             )
           : [];
 

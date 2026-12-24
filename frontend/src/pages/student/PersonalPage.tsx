@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../api/http';
@@ -230,16 +231,17 @@ export default function PersonalPage() {
                     const count = verdictStats[item.verdict] || 0;
                     const pct = totalSubs > 0 ? Math.round((count / totalSubs) * 100) : 0;
                     return (
-                      <div key={item.verdict} className="flex items-center gap-3">
-                        <span className={`text-xs font-bold font-mono w-9 ${item.text}`}>{item.verdict}</span>
-                        <div className="flex-1 bg-(--ws-panel2) rounded-full h-3 overflow-hidden">
+                      <div key={item.verdict} className="grid grid-cols-[2.25rem_minmax(0,1fr)_7rem] items-center gap-3">
+                        <span className={`text-xs font-bold font-mono ${item.text}`}>{item.verdict}</span>
+                        <div className="bg-(--ws-panel2) rounded-full h-3 overflow-hidden">
                           <div
                             className={`${item.color} h-3 rounded-full transition-all duration-500`}
                             style={{ width: `${pct}%` }}
                           />
                         </div>
-                        <span className="text-xs text-(--ws-text) w-12 text-right">
-                          {count} ({pct}%)
+                        <span className="grid grid-cols-[3rem_4rem] text-xs text-(--ws-text) tabular-nums whitespace-nowrap">
+                          <span className="text-right">{count}</span>
+                          <span className="text-right">({pct}%)</span>
                         </span>
                       </div>
                     );
@@ -263,20 +265,21 @@ export default function PersonalPage() {
                   {t('personal.noSolvedYet')}
                 </div>
               ) : (
-                <div className="flex flex-wrap gap-2 max-h-56 overflow-y-auto pr-1">
+                <div className="flex flex-wrap gap-2 max-h-56 overflow-y-auto p-1">
                   {stats.solved_problems.map((p) => {
                     const diffColors: Record<string, string> = {
-                      EASY: 'bg-(--ws-ok-soft) text-(--ws-ok) border-(--ws-ok)/35',
-                      MEDIUM: 'bg-(--ws-warn-soft) text-(--ws-warn) border-(--ws-warn)/35',
-                      HARD: 'bg-(--ws-danger-soft) text-(--ws-danger) border-(--ws-danger)/35',
+                      EASY: 'bg-(--ws-ok-soft) text-(--ws-ok) border-(--ws-ok)/35 hover:border-(--ws-ok)/70 hover:shadow-[0_4px_14px_color-mix(in_oklab,var(--ws-ok)_20%,transparent)]',
+                      MEDIUM: 'bg-(--ws-warn-soft) text-(--ws-warn) border-(--ws-warn)/35 hover:border-(--ws-warn)/70 hover:shadow-[0_4px_14px_color-mix(in_oklab,var(--ws-warn)_20%,transparent)]',
+                      HARD: 'bg-(--ws-danger-soft) text-(--ws-danger) border-(--ws-danger)/35 hover:border-(--ws-danger)/70 hover:shadow-[0_4px_14px_color-mix(in_oklab,var(--ws-danger)_20%,transparent)]',
                     };
                     return (
-                      <span
+                      <Link
                         key={p.id}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${diffColors[p.difficulty] || 'bg-(--ws-panel2) text-(--ws-text) border-(--ws-border)'}`}
+                        to={`/student/problem/${p.id}`}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all duration-200 hover:scale-[1.03] hover:brightness-105 hover:shadow-md ${diffColors[p.difficulty] || 'bg-(--ws-panel2) text-(--ws-text) border-(--ws-border) hover:border-(--ws-accent)/50'}`}
                       >
                         {p.title}
-                      </span>
+                      </Link>
                     );
                   })}
                 </div>

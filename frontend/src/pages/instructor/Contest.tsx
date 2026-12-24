@@ -1109,7 +1109,11 @@ export default function InstructorContest() {
                                     {cell?.latest_submission_id && (
                                       <button
                                         type="button"
-                                        onClick={() => setViewCode({ submissionId: cell.latest_submission_id as string, student: fullName, problem: p.title })}
+                                        onClick={() => setViewCode({
+                                          submissionId: cell.latest_submission_id as string,
+                                          student: [fullName, r.studentCode].filter(Boolean).join(' - '),
+                                          problem: p.title,
+                                        })}
                                         className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-(--ws-border) bg-(--ws-panel) text-[10px] font-semibold text-(--ws-muted) hover:text-(--ws-text) hover:bg-(--ws-hover) transition-colors whitespace-nowrap"
                                         title={t('instructorContest.viewSubmissionTitle')}
                                       >
@@ -1143,7 +1147,6 @@ export default function InstructorContest() {
         <SubmissionDetailModal
           submissionId={viewCode.submissionId}
           usernameOverride={viewCode.student}
-          hideProblemActions
           scoreMax={100}
           onGraded={() => { if (showResultsModal) fetchContestResults(showResultsModal).then(setResultsData).catch(() => {}); }}
           onClose={() => setViewCode(null)}

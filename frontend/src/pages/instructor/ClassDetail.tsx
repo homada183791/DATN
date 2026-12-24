@@ -1736,8 +1736,10 @@ export default function InstructorClassDetail() {
       {gradingItem?.grade.latest_submission_id && (
         <SubmissionDetailModal
           submissionId={gradingItem.grade.latest_submission_id}
-          usernameOverride={gradebookStudentName(gradingItem.student)}
-          hideProblemActions
+          usernameOverride={[
+            gradebookStudentName(gradingItem.student),
+            gradingItem.student.student_code,
+          ].filter(Boolean).join(' - ')}
           scoreMax={10}
           gradeMax={10}
           onGraded={() => { refetchGradebook(); }}

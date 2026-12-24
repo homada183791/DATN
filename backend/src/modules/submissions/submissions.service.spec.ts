@@ -25,6 +25,19 @@ describe('SubmissionsService - Language Restriction Tests', () => {
         findMany: jest.fn(),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      class: {
+        findMany: jest.fn().mockResolvedValue([]),
+        findUnique: jest.fn(),
+      },
+      classStudent: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      contest: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      homework: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
     };
 
     queueService = {
@@ -51,10 +64,27 @@ describe('SubmissionsService - Language Restriction Tests', () => {
   });
 
   it('returns submitter full name and student code in the submissions list', async () => {
+    prisma.contest.findMany.mockResolvedValue([
+      {
+        id: 'contest-1',
+        start_time: new Date('2025-12-31T00:00:00Z'),
+        end_time: new Date('2026-01-02T00:00:00Z'),
+        class_id: null,
+      },
+    ]);
     prisma.submission.findMany.mockResolvedValue([
       {
         id: 'sub-1',
         problem_id: 'problem-1',
+        contest_id: 'contest-1',
+        homework_id: null,
+        contest: {
+          id: 'contest-1',
+          start_time: new Date('2025-12-31T00:00:00Z'),
+          end_time: new Date('2026-01-02T00:00:00Z'),
+          class_id: null,
+        },
+        homework: null,
         problem: { id: 'problem-1', title: 'Two Sum' },
         user_id: 'student-1',
         user: {

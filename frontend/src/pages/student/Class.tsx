@@ -30,14 +30,12 @@ import {
 export default function ClassPage() {
   const { t } = useTranslation();
   const { allClasses, enrolledClasses, membersOf, joinByCode, joinDirectly, leaveClass, isEnrolled } = useClass();
-  const { homeworksOfClass, problemsOf } = useHomework();
+  const { homeworksOfClass } = useHomework();
   const { data: contestsData } = useContestsQuery();
   const [searchQuery, setSearchQuery] = useState('');
   const [codeInput, setCodeInput] = useState('');
   const [tab, setTab] = useState<'my' | 'explore'>('my');
   const [selectedClass, setSelectedClass] = useState<string | null>(null);
-  const [selectedHw, setSelectedHw] = useState<string | null>(null);
-  const [expandedProblem, setExpandedProblem] = useState<string | null>(null);
   const [joinMsg, setJoinMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [leaveConfirmId, setLeaveConfirmId] = useState<string | null>(null);
   const [privateJoinModal, setPrivateJoinModal] = useState<ClassInfo | null>(null);
@@ -67,9 +65,6 @@ export default function ClassPage() {
   const selectedClassData = allClasses.find((c) => c.id === selectedClass);
   const selectedClassHws = selectedClass ? homeworksOfClass(selectedClass) : [];
   const selectedClassContests = (contestsData ?? []).filter((c) => c.classId === selectedClass);
-  const hwDetail = selectedHw
-    ? selectedClassHws.find((h) => h.id === selectedHw)
-    : null;
 
   const discoverable = allClasses.filter(
     (c) =>
@@ -300,7 +295,7 @@ export default function ClassPage() {
       )}
 
       {/* ===== detail modal ===== */}
-      {selectedClass && selectedClassData && !hwDetail && hasDocument && createPortal((
+      {selectedClass && selectedClassData && hasDocument && createPortal((
         <div className="fixed inset-0 bg-black/75 backdrop-blur-[2px] z-90 flex items-center justify-center p-4" onClick={() => setSelectedClass(null)}>
           <div className="bg-(--ws-panel2) border border-(--ws-border) rounded-2xl w-full max-w-3xl max-h-[85vh] overflow-hidden shadow-2xl animate-slide-up" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between p-6 border-b border-(--ws-border)">
@@ -356,10 +351,11 @@ export default function ClassPage() {
                     {selectedClassHws.map((hw) => {
                       const p = deadlineProgress(hw.deadline, hw.createdAt);
                       return (
-                        <button
+                        <Link
                           key={hw.id}
-                          onClick={() => setSelectedHw(hw.id)}
+                          to={`/student/class/${selectedClassData.id}/homework/${hw.id}`}
                           className="w-full text-left p-3.5 bg-(--ws-panel) rounded-xl border border-(--ws-border) hover:bg-(--ws-hover) transition-colors"
+                          onClick={() => setSelectedClass(null)}
                         >
                           <div className="flex items-center justify-between mb-2">
                             <p className="text-sm text-(--ws-text) font-semibold truncate">{hw.title}</p>
@@ -380,7 +376,7 @@ export default function ClassPage() {
                               style={{ width: `${p.overdue ? 100 : p.pct}%` }}
                             />
                           </div>
-                        </button>
+                        </Link>
                       );
                     })}
                   </div>
@@ -515,98 +511,6 @@ export default function ClassPage() {
         </div>
       ), document.body)}
 
-      {/* ===== homework detail modal (deadline + đề bài) ===== */}
-      {hwDetail && hasDocument && createPortal((
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-[2px] z-95 flex items-center justify-center p-4" onClick={() => setSelectedHw(null)}>
-          <div className="bg-(--ws-panel2) border border-(--ws-border) rounded-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto shadow-2xl animate-slide-up" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-6 py-4 border-b border-(--ws-border) sticky top-0 bg-(--ws-panel2) z-10">
-              <h3 className="font-bold font-serif text-[16px] text-(--ws-text)">{hwDetail.title}</h3>
-              <button aria-label={t('common.close')} onClick={() => setSelectedHw(null)} className="text-(--ws-muted) hover:text-(--ws-text)"><X size={18} aria-hidden="true" /></button>
-            </div>
-            <div className="p-6 space-y-4">
-              {/* deadline tracking */}
-              {(() => {
-                const p = deadlineProgress(hwDetail.deadline, hwDetail.createdAt);
-                return (
-                  <div className="p-4 bg-(--ws-panel) rounded-xl border border-(--ws-border)">
-                    <div className="flex items-center justify-between text-xs mb-2">
-                      <span className="flex items-center gap-1.5 text-(--ws-muted)"><Clock size={13} /> {t('studentContest.deadlineLabel')}: <span className="font-medium text-(--ws-text)">{formatVNFull(hwDetail.deadline)}</span></span>
-                      <span className={`font-semibold ${p.overdue ? 'text-(--ws-danger)' : p.daysLeft <= 3 ? 'text-(--ws-warn)' : 'text-(--ws-ok)'}`}>{p.label}</span>
-                    </div>
-                    <div className="w-full h-2 bg-(--ws-panel2) rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${p.overdue ? 'bg-(--ws-danger)' : p.daysLeft <= 3 ? 'bg-linear-to-r from-(--ws-warn) to-(--ws-danger)' : 'bg-linear-to-r from-(--ws-accent) to-(--ws-ok)'}`}
-                        style={{ width: `${p.overdue ? 100 : p.pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {hwDetail.description && <p className="text-sm text-(--ws-text) leading-relaxed">{hwDetail.description}</p>}
-
-              {/* problem list with expandable statements */}
-              <div>
-                <h4 className="text-sm font-bold font-serif text-(--ws-text) mb-2">{t('studentHomework.problemListTitle')}</h4>
-                <div className="space-y-2">
-                  {problemsOf(hwDetail.id).map((p, i) => {
-                    const open = expandedProblem === p.id;
-                    const dc: Record<string, string> = {
-                      Easy: 'bg-(--ws-ok-soft) text-(--ws-ok) border-(--ws-ok)/35',
-                      Medium: 'bg-(--ws-warn-soft) text-(--ws-warn) border-(--ws-warn)/35',
-                      Hard: 'bg-(--ws-danger-soft) text-(--ws-danger) border-(--ws-danger)/35',
-                    };
-                    const dl: Record<string, string> = {
-                      Easy: t('instructorHomework.difficultyEasy'),
-                      Medium: t('instructorHomework.difficultyMedium'),
-                      Hard: t('instructorHomework.difficultyHard'),
-                    };
-                    return (
-                      <div key={p.id} className="bg-(--ws-panel) rounded-xl border border-(--ws-border) overflow-hidden">
-                        <button onClick={() => setExpandedProblem(open ? null : p.id)} className="w-full flex items-center gap-3 p-3 text-left hover:bg-(--ws-hover) transition-colors">
-                          <span className="text-xs text-(--ws-muted) font-mono w-5">{i + 1}.</span>
-                          <span className="flex-1 text-sm font-medium text-(--ws-text) truncate">{p.title}</span>
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full border font-medium ${dc[p.difficulty]}`}>{dl[p.difficulty]}</span>
-                          <span className="text-[11px] text-(--ws-muted) w-9 text-right">{t('studentContest.pointsShort', { count: p.points })}</span>
-                          {p.problem_id ? (
-                            <Link
-                              to={`/student/problem/${p.problem_id}`}
-                              onClick={(e) => e.stopPropagation()}
-                              className="flex items-center gap-1 px-2 py-1 bg-(--ws-accent) text-(--ws-on-accent) text-[11px] font-semibold rounded-lg hover:bg-(--ws-accent-strong) transition-colors shrink-0"
-                              title={t('studentClass.solveAndSubmitTooltip')}
-                            >
-                              <Play size={11} /> {t('studentContest.solveTask')}
-                            </Link>
-                          ) : (
-                            <ChevronRight size={14} className={`text-(--ws-muted) transition-transform ${open ? 'rotate-90' : ''} shrink-0`} />
-                          )}
-                        </button>
-                        {open && (
-                          <div className="px-4 pb-4 pt-1 border-t border-(--ws-border)/60 animate-fade-in">
-                            <p className="text-[13px] text-(--ws-text) leading-6 whitespace-pre-wrap font-mono">{p.statement}</p>
-                            {(p.sampleInput || p.sampleOutput) && (
-                              <div className="grid grid-cols-2 gap-3 mt-3">
-                                <div className="rounded-lg border border-(--ws-border) overflow-hidden">
-                                  <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-(--ws-muted) bg-(--ws-panel2)">{t('studentHomework.sampleInput')}</p>
-                                  <pre className="px-3 py-2 text-[12.5px] font-mono whitespace-pre-wrap text-(--ws-text)">{p.sampleInput || '—'}</pre>
-                                </div>
-                                <div className="rounded-lg border border-(--ws-border) overflow-hidden">
-                                  <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-(--ws-muted) bg-(--ws-panel2)">{t('studentHomework.sampleOutput')}</p>
-                                  <pre className="px-3 py-2 text-[12.5px] font-mono whitespace-pre-wrap text-(--ws-text)">{p.sampleOutput || '—'}</pre>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      ), document.body)}
     </div>
   );
 }
