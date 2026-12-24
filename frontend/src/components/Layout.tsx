@@ -185,6 +185,7 @@ export default function Layout({ children, fullBleed = false }: { children: Reac
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
   const globalCheatReportRef = useRef(0);
@@ -279,6 +280,12 @@ export default function Layout({ children, fullBleed = false }: { children: Reac
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  useEffect(() => {
+    const handleFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
   if (isInitializing) {
     return (
       <div className="h-screen bg-(--ws-bg) flex items-center justify-center">
@@ -332,7 +339,7 @@ export default function Layout({ children, fullBleed = false }: { children: Reac
       )}
 
       {/* Sidebar */}
-      {!lockdown && (
+      {!lockdown && !isFullscreen && (
       <aside
         className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-(--ws-panel) border-r border-(--ws-border) transition-all duration-300 lg:sticky lg:top-0 lg:h-screen lg:self-start lg:shrink-0 ${
           sidebarOpen ? 'w-52' : 'w-20'
@@ -429,7 +436,7 @@ export default function Layout({ children, fullBleed = false }: { children: Reac
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Bar */}
-        {!lockdown && (
+        {!lockdown && !isFullscreen && (
         <header className="sticky top-0 z-50 h-16 shrink-0 bg-(--ws-bg) border-b border-(--ws-border) flex items-center px-4 lg:px-6 gap-3">
           <button
             onClick={() => {

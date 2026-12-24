@@ -57,6 +57,8 @@ import {
   Info,
   Ban, ShieldAlert, ShieldCheck, Unlock,
   WrapText,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import {
   getAllowedLanguagesList,
@@ -1225,6 +1227,7 @@ export default function ProblemSolve() {
   );
   const [intelli, setIntelli] = useState(true);
   const [saveState, setSaveState] = useState<'saved' | 'unsaved' | 'saving'>('saved');
+  const solveRootRef = useRef<HTMLDivElement>(null);
 
   /* judge state */
   const [bottomTab, setBottomTab] = useState<BottomTab>('tests');
@@ -1374,6 +1377,18 @@ export default function ProblemSolve() {
     applyPreferences(readStoredEditorPreferences(user?.preferences as Record<string, unknown> | undefined));
     return subscribeEditorPreferences(applyPreferences);
   }, [user?.preferences]);
+
+  const toggleFullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await solveRootRef.current?.requestFullscreen();
+      }
+    } catch {
+      notifyGlobalToast('Không thể bật chế độ toàn màn hình trên trình duyệt này.', 'error');
+    }
+  }, [t]);
 
   useEffect(() => {
     return () => {
@@ -2189,7 +2204,7 @@ export default function ProblemSolve() {
   }
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 h-full text-(--ws-text)">
+    <div ref={solveRootRef} className="flex-1 flex flex-col min-h-0 h-full text-(--ws-text) bg-(--ws-bg)">
       {/* problem header */}
         <div className="flex items-center gap-3 px-4 py-3 border-b border-(--ws-border) bg-(--ws-panel) flex-wrap md:flex-nowrap min-w-0">
           {/* Back button (ẩn khi đang lockdown) */}
@@ -2971,6 +2986,15 @@ export default function ProblemSolve() {
                   title={t('problemSolve.resetCode')}
                 >
                   <RotateCcw size={13} aria-hidden="true" /> <span className="hidden @[720px]:inline">{t('problemSolve.resetCode')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void toggleFullscreen()}
+                  className="flex items-center justify-center w-[34px] h-[34px] rounded-lg border border-(--ws-border) text-(--ws-muted) hover:text-(--ws-text) hover:bg-(--ws-hover) transition-colors shrink-0"
+                  title="Chế độ làm bài toàn màn hình"
+                  aria-label="Chế độ làm bài toàn màn hình"
+                >
+                  {isFullscreen ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}
                 </button>
                 <select
                   value={fontSize}
